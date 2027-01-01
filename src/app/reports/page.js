@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
+import { readTransactions, summarize } from "@/lib/finance.mjs";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -34,52 +35,33 @@ export default function Reports() {
 
   // Default to current month
   const date = new Date();
-  const firstDay = new Date(date.getFullYear(), date.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
-  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0)
-    .toISOString()
-    .split("T")[0];
-
+  const firstDay = format(new Date(date.getFullYear(), date.getMonth(), 1), "yyyy-MM-dd");
+  const lastDay = format(new Date(date.getFullYear(), date.getMonth() + 1, 0), "yyyy-MM-dd");
+  const [reportPeriod, setReportPeriod] = useState(null);
   const [filters, setFilters] = useState({ start: firstDay, end: lastDay });
-  const [stats, setStats] = useState({ income: 0, expense: 0 });
+  const [stats, setStats] = useState(summarize([]));
 
-  useEffect(() => {
-    fetchReport();
+  const fetchReport = useCallback(async (period) => {
+    setLoading(true);
+    setReportPeriod(null);
+    setTransactions([]);
+    setStats(summarize([]));
+    try {
+      const data = await readTransactions(supabase,
+        "date, amount, note, category1:categories!category1_id(name), category2:categories!category2_id(name)", period);
+      setStats(summarize(data));
+      setTransactions(data);
+      setReportPeriod(period);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const fetchReport = async () => {
-    setLoading(true);
-    // Fetch data within range
-    const { data, error } = await supabase
-      .from("transactions")
-      .select(
-        `
-        date, amount, note,
-        category1:categories!category1_id (name),
-        category2:categories!category2_id (name)
-      `
-      )
-      .gte("date", filters.start)
-      .lte("date", filters.end)
-      .order("date", { ascending: false });
-
-    if (error) {
-      alert("Error fetching report");
-    } else {
-      setTransactions(data);
-
-      // Calculate Totals for this period
-      let inc = 0,
-        exp = 0;
-      data.forEach((t) => {
-        if (t.category1?.name === "Income") inc += parseFloat(t.amount);
-        if (t.category1?.name === "Expense") exp += parseFloat(t.amount);
-      });
-      setStats({ income: inc, expense: exp });
-    }
-    setLoading(false);
-  };
+  useEffect(() => {
+    fetchReport({ start: firstDay, end: lastDay });
+  }, [fetchReport, firstDay, lastDay]);
 
   // -------------------------
   // EXPORT TO EXCEL
@@ -134,9 +116,9 @@ export default function Reports() {
     doc.setFontSize(10);
     doc.setTextColor(0);
     doc.text(`Total Income: ${currency}${stats.income.toFixed(2)}`, 14, 48);
-    doc.text(`Total Expense: ${currency}${stats.expense.toFixed(2)}`, 80, 48);
+    doc.text(`Total Outflow: ${currency}${stats.outflow.toFixed(2)}`, 80, 48);
     doc.text(
-      `Net Balance: ${currency}${(stats.income - stats.expense).toFixed(2)}`,
+      `Net Balance: ${currency}${stats.net.toFixed(2)}`,
       150,
       48
     );
@@ -243,7 +225,7 @@ export default function Reports() {
               size="large"
               fullWidth
               startIcon={<SearchIcon />}
-              onClick={fetchReport}
+              onClick={() => fetchReport(filters)}
               disabled={loading}
             >
               {loading ? "Generating..." : "Generate Report"}
@@ -269,12 +251,12 @@ export default function Reports() {
               variant="outlined"
             />
             <Chip
-              label={`Expense: ${currency} ${stats.expense.toFixed(2)}`}
+              label={`Outflow: ${currency} ${stats.outflow.toFixed(2)}`}
               color="error"
               variant="outlined"
             />
             <Chip
-              label={`Net: ${currency} ${(stats.income - stats.expense).toFixed(
+              label={`Net: ${currency} ${stats.net.toFixed(
                 2
               )}`}
               color="primary"
@@ -287,6 +269,7 @@ export default function Reports() {
               variant="outlined"
               color="success"
               startIcon={<FileDownloadIcon />}
+              disabled={loading || reportPeriod?.start !== filters.start || reportPeriod?.end !== filters.end}
               onClick={exportExcel}
             >
               Excel
@@ -295,6 +278,7 @@ export default function Reports() {
               variant="outlined"
               color="error"
               startIcon={<PictureAsPdfIcon />}
+              disabled={loading || reportPeriod?.start !== filters.start || reportPeriod?.end !== filters.end}
               onClick={exportPDF}
             >
               PDF

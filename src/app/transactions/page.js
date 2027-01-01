@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react"; // Added useRef
+import { readTransactions } from "@/lib/finance.mjs";
+import { useState, useEffect, useCallback, useRef } from "react"; // Added useRef
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -56,11 +57,7 @@ export default function Transactions() {
     c2: "",
   });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setFetching(true);
     // 1. Get Categories
     const { data: catData } = await supabase.from("categories").select("*");
@@ -70,21 +67,21 @@ export default function Transactions() {
     }
 
     // 2. Get Transactions
-    const { data: transData, error } = await supabase
-      .from("transactions")
-      .select(
-        `
-        id, date, amount, note, created_at,
-        category1:categories!category1_id (name),
-        category2:categories!category2_id (name)
-      `,
-      )
-      .order("date", { ascending: false })
-      .order("created_at", { ascending: false });
+    try {
+      const rows = await readTransactions(supabase,
+        "date, amount, note, created_at, category1:categories!category1_id(name), category2:categories!category2_id(name)");
+      setTransactions(rows);
+    } catch (error) {
+      setTransactions([]);
+      setImportMsg({ type: "error", text: error.message });
+    } finally {
+      setFetching(false);
+    }
+  }, []);
 
-    if (!error) setTransactions(transData || []);
-    setFetching(false);
-  };
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -303,6 +300,7 @@ export default function Transactions() {
             <Button
               variant="outlined"
               startIcon={<FileDownloadIcon />}
+              disabled={fetching || !transactions.length}
               onClick={exportToExcel}
               size="small"
             >

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { profileSettings } from "@/lib/finance.mjs";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -25,6 +26,7 @@ export default function Profile() {
   const [passwords, setPasswords] = useState({ new: "", confirm: "" });
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
   const [initialBalance, setInitialBalance] = useState(""); // <--- NEW STATE
+  const [savedBalance, setSavedBalance] = useState(null);
   const [msg, setMsg] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,11 +39,13 @@ export default function Profile() {
 
       if (user) {
         // Fetch existing Profile Data (Currency & Balance)
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("profiles")
           .select("currency, initial_balance")
           .eq("id", user.id)
-          .single();
+          .maybeSingle();
+        if (error) return setMsg({ type: "error", text: error.message });
+        setSavedBalance(data?.initial_balance ?? 0);
 
         if (data) {
           // Sync local state with DB
@@ -64,12 +68,8 @@ export default function Profile() {
     setLoading(true);
 
     // Upsert: Save both Currency and Initial Balance
-    const { error } = await supabase.from("profiles").upsert({
-      id: user.id,
-      currency: selectedCurrency.trim(),
-      initial_balance: parseFloat(initialBalance) || 0,
-      balance_updated_at: new Date().toISOString(),
-    });
+    const settings = profileSettings(user.id, selectedCurrency, initialBalance, savedBalance, new Date().toISOString());
+    const { error } = await supabase.from("profiles").upsert(settings);
 
     if (error) {
       setMsg({ type: "error", text: error.message });
@@ -78,6 +78,7 @@ export default function Profile() {
         type: "success",
         text: "Profile settings updated successfully!",
       });
+      setSavedBalance(initialBalance);
       updateCurrency(selectedCurrency.trim()); // Update app globally
     }
     setLoading(false);
@@ -180,7 +181,7 @@ export default function Profile() {
             <Button
               variant="contained"
               onClick={handleSaveSettings}
-              disabled={loading}
+              disabled={loading || savedBalance === null || !Number.isFinite(Number(initialBalance)) || Number(initialBalance) * 100 > Number.MAX_SAFE_INTEGER || Math.round(Number(initialBalance) * 100) / 100 !== Number(initialBalance)}
               sx={{ height: 45, minWidth: 150 }}
             >
               {loading ? "Saving..." : "Save Changes"}

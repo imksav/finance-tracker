@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import XLSX from "xlsx";
+import { dashboardTotals, readTransactions, profileSettings } from "../src/lib/finance.mjs";
+
+const entry = (name, amount, date = "2025-01-15") => ({
+  category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
+});
+
+test("January leaves the charts without changing the balance", () => {
+  const rows = [entry("Income", 953.23), entry("Expense", 370.28), entry("Settlement", 1270.15)];
+  const before = dashboardTotals(rows, null, "2025-01-01", "2025-12-31");
+  const after = dashboardTotals(rows, null, "2025-02-01", "2026-01-01");
+  assert.equal(before.stats.net, -687.20);
+  assert.equal(after.stats.net, 0);
+  assert.equal(before.balance, -687.20);
+  assert.equal(after.balance, before.balance);
+});
+
+test("checkpoint excludes prior entries, counts backdated Wife, skips future dates and legacy loans", () => {
+  const rows = [
+    { ...entry("Income", 500), created_at: "2024-12-31T00:00:00Z" },
+    entry("Wife", 10), entry("Loan", 100), entry("Expense", 30, "2026-02-01"),
+  ];
+  const profile = { initial_balance: 200, balance_updated_at: "2025-01-31T00:00:00Z" };
+  assert.equal(dashboardTotals(rows, profile, "2025-02-01", "2026-01-01").balance, 190);
+});
+
+test("currency-only updates omit both financial fields", () => {
+  assert.deepEqual(profileSettings("user", "€", "12.00", 12, "now"), { id: "user", currency: "€" });
+  assert.equal(profileSettings("user", "€", 0, 12, "now").balance_updated_at, "now");
+});
+
+function mockClient(fail = false) {
+  const rows = Array.from({ length: 1205 }, (_, id) => ({ id, date: "2025-01-01", amount: 1 }));
+  return {
+    from() { return this; },
+    select() { return this; },
+    order() { return this; },
+    range(start, end) {
+      if (fail && start) return { error: new Error("Request failed") };
+      return { data: rows.slice(start, Math.min(end + 1, start + 300)) };
+    },
+  };
+}
+
+test("server page caps still allow a complete Excel round trip", async () => {
+  const rows = await readTransactions(mockClient(), "amount");
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Transactions");
+  const result = XLSX.read(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
+  assert.equal(XLSX.utils.sheet_to_json(result.Sheets.Transactions).length, 1205);
+});
+
+test("failed pages reject the whole result", async () => {
+  await assert.rejects(readTransactions(mockClient(true), "amount"), /Request failed/);
+});

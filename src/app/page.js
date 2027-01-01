@@ -1,4 +1,5 @@
 "use client";
+import { readTransactions, dashboardTotals, cents } from "@/lib/finance.mjs";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
@@ -11,7 +12,7 @@ import {
   Card,
   CardContent,
   Stack,
-  useTheme,
+  Alert,
 } from "@mui/material";
 import {
   BarChart,
@@ -23,7 +24,7 @@ import {
   ResponsiveContainer,
   LineChart,
   Line,
-  Cell,
+
   LabelList,
   Legend,
 } from "recharts";
@@ -32,9 +33,6 @@ import {
   parseISO,
   subMonths,
   startOfMonth,
-  endOfMonth,
-  isAfter,
-  parse,
 } from "date-fns";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -51,304 +49,8 @@ const COLORS = [
   "#ffc658",
 ];
 
-export default function Dashboard() {
-  const { currency } = useCurrency();
-  const theme = useTheme();
-
-  const [stats, setStats] = useState({
-    income: 0,
-    expense: 0,
-    loan: 0,
-    settlement: 0,
-  });
-
-  // Bank Balance States
-  const [initialBalance, setInitialBalance] = useState(0);
-  const [balanceUpdatedAt, setBalanceUpdatedAt] = useState(null); // Store date
-
-  const [monthlyData, setMonthlyData] = useState([]);
-  const [categoryData, setCategoryData] = useState([]);
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    // 1. Fetch User's Initial Balance AND Updated Date
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("initial_balance, balance_updated_at")
-        .eq("id", user.id)
-        .single();
-
-      if (profile) {
-        setInitialBalance(profile.initial_balance || 0);
-        setBalanceUpdatedAt(profile.balance_updated_at);
-      }
-    }
-
-    // 2. Setup Date Range (Last 12 Months for Charts)
-    const today = new Date();
-    const oneYearAgo = subMonths(today, 11);
-    const startDate = startOfMonth(oneYearAgo).toISOString();
-
-    // 3. Fetch Categories
-    const { data: allCategories } = await supabase
-      .from("categories")
-      .select("id, name")
-      .eq("type", "c2")
-      .order("name");
-
-    const catExpenseMap = {};
-    if (allCategories) {
-      allCategories.forEach((c) => {
-        catExpenseMap[c.name] = 0;
-      });
-    }
-
-    const monthMap = {};
-    for (let i = 0; i < 12; i++) {
-      const d = subMonths(today, i);
-      const key = format(d, "MMM yyyy");
-      monthMap[key] = { name: key, Income: 0, Expense: 0, sortDate: d };
-    }
-
-    // 4. Fetch Transactions
-    const { data: transData, error } = await supabase
-      .from("transactions")
-      .select(
-        `
-        amount, date,
-        categories!category1_id (name),
-        category2:categories!category2_id (name)
-      `,
-      )
-      .gte("date", startDate)
-      .order("date", { ascending: true });
-
-    if (error) return console.error(error);
-
-    let income = 0,
-      expense = 0,
-      loan = 0,
-      settlement = 0;
-
-    transData.forEach((t) => {
-      const type = t.categories.name;
-      const val = parseFloat(t.amount);
-      const dateObj = parseISO(t.date);
-      const monthKey = format(dateObj, "MMM yyyy");
-
-      // --- 1. General Stats (For Charts & Cards - Shows EVERYTHING) ---
-      if (type === "Income") income += val;
-      if (type === "Expense" || type === "Wife") expense += val;
-      if (type === "Loan") loan += val;
-      if (type === "Settlement") settlement += val;
-
-      if (monthMap[monthKey]) {
-        if (type === "Income") monthMap[monthKey].Income += val;
-        if (type === "Expense" || type === "Wife")
-          monthMap[monthKey].Expense += val;
-      }
-
-      if (type === "Expense" || type === "Wife ") {
-        const c2 = t.category2?.name;
-        if (c2) catExpenseMap[c2] = (catExpenseMap[c2] || 0) + val;
-      }
-    });
-
-    setStats({ income, expense, loan, settlement });
-
-    const sortedMonths = Object.values(monthMap).sort(
-      (a, b) => a.sortDate - b.sortDate,
-    );
-    setMonthlyData(sortedMonths);
-
-    const scatterArr = Object.keys(catExpenseMap).map((k) => ({
-      name: k,
-      value: catExpenseMap[k],
-    }));
-
-    setCategoryData(scatterArr);
-  };
-
-  // --- CALCULATE REAL-TIME BANK BALANCE ---
-  // Logic: Initial Balance + (Transactions happening AFTER the balance was set)
-  const calculateBankBalance = () => {
-    // Start with the set balance
-    let liveBalance = Number(initialBalance);
-
-    // If we have transactions and a set date
-    if (balanceUpdatedAt) {
-      const balanceSetDate = new Date(balanceUpdatedAt);
-
-      // Use a separate query or filter the existing `stats`?
-      // We need to fetch ALL transactions (not just 12 months) ideally,
-      // but for now, let's assume the 12-month fetch covers the recent period.
-      // We can't reuse `stats` because that includes old data.
-      // We must re-filter `transData` (but we need transData in scope).
-      // Since `fetchData` is async, let's do this logic inside `fetchData` or pass data here.
-      // **Best Approach:** Do it inside the render or a memo, but we need the transaction list.
-      // Let's assume `transData` is not stored in state.
-
-      // WAIT: We didn't store transData in state.
-      // Let's modify `fetchData` to set a `balanceChangeSinceUpdate` state.
-    }
-    return liveBalance;
-  };
-
-  // *** REVISED FETCH DATA LOGIC TO HANDLE BALANCE ***
-  // I'm adding a specific calculation block inside the existing loop in the component below.
-  // To make this work cleanly, I will add `balanceChange` to state.
-
-  const [balanceChange, setBalanceChange] = useState(0);
-
-  // Re-running this logic on the fetched data:
-  useEffect(() => {
-    // We need to re-fetch or store transactions to calculate this.
-    // Let's modify the fetchData function above to calculate this loop.
-    // See Updated FetchData below (I will paste the FULL component with this integrated).
-  }, [balanceUpdatedAt]);
-
-  // ------------------------------------------------------------------
-  //  FULL INTEGRATED COMPONENT START (Copy from here down)
-  // ------------------------------------------------------------------
-
-  return <DashboardWithLogic />;
-}
-
-function DashboardWithLogic() {
-  const { currency } = useCurrency();
-  const theme = useTheme(); // Hook needed for layout if used, otherwise safe to remove
-
-  const [stats, setStats] = useState({
-    income: 0,
-    expense: 0,
-    loan: 0,
-    settlement: 0,
-  });
-  const [initialBalance, setInitialBalance] = useState(0);
-  const [balanceUpdatedAt, setBalanceUpdatedAt] = useState(null);
-  const [liveBalanceChange, setLiveBalanceChange] = useState(0);
-  const [monthlyData, setMonthlyData] = useState([]);
-  const [categoryData, setCategoryData] = useState([]);
-
-  useEffect(() => {
-    const loadData = async () => {
-      // 1. Get Profile
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      let profileBalance = 0;
-      let profileDate = null;
-
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("initial_balance, balance_updated_at")
-          .eq("id", user.id)
-          .single();
-        if (profile) {
-          profileBalance = profile.initial_balance || 0;
-          profileDate = profile.balance_updated_at; // This is a timestamp (e.g., 2:30 PM)
-          setInitialBalance(profileBalance);
-          setBalanceUpdatedAt(profileDate);
-        }
-      }
-
-      // 2. Fetch Transactions (Last 12 Months)
-      const today = new Date();
-      const oneYearAgo = subMonths(today, 11);
-      const startDate = startOfMonth(oneYearAgo).toISOString();
-
-      // UPDATED QUERY: Added 'created_at' to the select
-      const { data: transData, error } = await supabase
-        .from("transactions")
-        .select(
-          `amount, date, created_at, categories!category1_id (name), category2:categories!category2_id (name)`,
-        )
-        .gte("date", startDate)
-        .order("date", { ascending: true });
-
-      if (error) return;
-
-      // 3. Process Data
-      let income = 0,
-        expense = 0,
-        loan = 0,
-        settlement = 0;
-      let tempBalanceChange = 0;
-
-      const catExpenseMap = {};
-      const monthMap = {};
-      for (let i = 0; i < 12; i++) {
-        const d = subMonths(today, i);
-        const key = format(d, "MMM yyyy");
-        monthMap[key] = { name: key, Income: 0, Expense: 0, sortDate: d };
-      }
-
-      transData.forEach((t) => {
-        const type = t.categories.name;
-        const val = parseFloat(t.amount);
-        const dateObj = parseISO(t.date);
-        const monthKey = format(dateObj, "MMM yyyy");
-
-        // A. Standard Stats
-        if (type === "Income") income += val;
-        if (type === "Expense" || type === "Wife") expense += val;
-        if (type === "Loan") loan += val;
-        if (type === "Settlement") settlement += val;
-
-        // B. Charts
-        if (monthMap[monthKey]) {
-          if (type === "Income") monthMap[monthKey].Income += val;
-          if (type === "Expense" || type === "Wife")
-            monthMap[monthKey].Expense += val;
-        }
-
-        // FIXED: Removed the extra space in "Wife"
-        if (type === "Expense" || type === "Wife") {
-          const c2 = t.category2?.name;
-          if (c2) catExpenseMap[c2] = (catExpenseMap[c2] || 0) + val;
-        }
-
-        // C. BANK BALANCE LOGIC (The Fix)
-        if (profileDate) {
-          const entryTime = new Date(t.created_at);
-          const updateTime = new Date(profileDate);
-
-          if (entryTime > updateTime) {
-            if (type === "Income") tempBalanceChange += val;
-            if (type === "Expense") tempBalanceChange -= val;
-            if (type === "Settlement") tempBalanceChange -= val;
-            // ADDED: Subtract "Wife" from live balance
-            if (type === "Wife") tempBalanceChange -= val;
-          }
-        }
-      });
-
-      setStats({ income, expense, loan, settlement });
-      setLiveBalanceChange(tempBalanceChange);
-
-      const sortedMonths = Object.values(monthMap).sort(
-        (a, b) => a.sortDate - b.sortDate,
-      );
-      setMonthlyData(sortedMonths);
-      const scatterArr = Object.keys(catExpenseMap).map((k) => ({
-        name: k,
-        value: catExpenseMap[k],
-      }));
-      setCategoryData(scatterArr);
-    };
-
-    loadData();
-  }, [currency]); // Added currency dependency to refresh if currency changes
-
-  const CustomTooltip = ({ active, payload, label }) => {
+function CustomTooltip({ active, payload, label }) {
+    const { currency } = useCurrency();
     if (active && payload && payload.length) {
       return (
         <Paper sx={{ p: 2, border: "1px solid #ccc", boxShadow: 3 }}>
@@ -376,9 +78,84 @@ function DashboardWithLogic() {
       );
     }
     return null;
-  };
+}
 
-  const currentBankBalance = Number(initialBalance) + liveBalanceChange;
+export default function Dashboard() {
+  const { currency } = useCurrency();
+
+  const [stats, setStats] = useState({
+    income: 0,
+    expense: 0,
+    loan: 0,
+    settlement: 0,
+  });
+  const [currentBankBalance, setBalance] = useState(null);
+  const [error, setError] = useState("");
+  const [monthlyData, setMonthlyData] = useState([]);
+  const [categoryData, setCategoryData] = useState([]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in to view your balance.");
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("initial_balance, balance_updated_at")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (error) throw error;
+      const today = new Date();
+      const start = format(startOfMonth(subMonths(today, 11)), "yyyy-MM-dd");
+      const rows = await readTransactions(supabase,
+        "amount, date, created_at, category1:categories!category1_id(name), category2:categories!category2_id(name)");
+      const { period, balance, stats } = dashboardTotals(rows, profile, start, format(today, "yyyy-MM-dd"));
+      const catExpenseMap = {};
+      const monthMap = {};
+      for (let i = 0; i < 12; i++) {
+        const d = subMonths(today, i);
+        const key = format(d, "MMM yyyy");
+        monthMap[key] = { name: key, Income: 0, Expense: 0, sortDate: d };
+      }
+
+      period.forEach((t) => {
+        const type = t.category1?.name;
+        const val = cents(t.amount);
+        const dateObj = parseISO(t.date);
+        const monthKey = format(dateObj, "MMM yyyy");
+
+
+        if (monthMap[monthKey]) {
+          if (type === "Income") monthMap[monthKey].Income += val;
+          if (type === "Expense" || type === "Wife")
+            monthMap[monthKey].Expense += val;
+        }
+
+        // FIXED: Removed the extra space in "Wife"
+        if (type === "Expense" || type === "Wife") {
+          const c2 = t.category2?.name;
+          if (c2) catExpenseMap[c2] = (catExpenseMap[c2] || 0) + val;
+        }
+
+      });
+      setStats(stats);
+      setBalance(balance);
+
+      const sortedMonths = Object.values(monthMap).sort(
+        (a, b) => a.sortDate - b.sortDate,
+      );
+      setMonthlyData(sortedMonths.map(month => ({ ...month, Income: month.Income / 100, Expense: month.Expense / 100 })));
+      const scatterArr = Object.keys(catExpenseMap).map((k) => ({
+        name: k,
+        value: catExpenseMap[k] / 100,
+      }));
+      setCategoryData(scatterArr);
+    };
+
+    loadData().catch(err => setError(err.message));
+  }, []);
+
+  if (error) return <Alert severity="error">{error}</Alert>;
+  if (currentBankBalance === null) return <Typography>Loading dashboard…</Typography>;
 
   return (
     <Box>
@@ -413,10 +190,10 @@ function DashboardWithLogic() {
             </Typography>
             <Typography variant="h3" fontWeight="bold">
               {currency}
-              {currentBankBalance.toLocaleString()}
+              {currentBankBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Typography>
             <Typography variant="caption" sx={{ opacity: 0.8 }}>
-              (Reflects any entries added AFTER you saved your profile balance)
+              Includes effective transactions across all reporting periods
             </Typography>
           </Box>
         </Stack>
@@ -508,12 +285,12 @@ function DashboardWithLogic() {
                     sx={{
                       mt: 1,
                       color:
-                        stats.income - stats.expense >= 0
+                        stats.net >= 0
                           ? "#1565c0"
                           : "#d32f2f",
                     }}
                   >
-                    {currency} {(stats.income - stats.expense).toLocaleString()}
+                    {currency} {(stats.net).toLocaleString()}
                   </Typography>
                 </Box>
                 <Box sx={{ p: 1, bgcolor: "#bbdefb", borderRadius: "50%" }}>

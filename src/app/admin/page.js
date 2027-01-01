@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
+import { readTransactions } from "@/lib/finance.mjs";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   Box,
@@ -33,6 +34,7 @@ function CategoryManager({
   onDelete,
 }) {
   const [inputValue, setInputValue] = useState("");
+
 
   const handleAddClick = () => {
     if (!inputValue.trim()) return;
@@ -153,19 +155,7 @@ export default function Admin() {
   const [currentUser, setCurrentUser] = useState(null);
   const [toast, setToast] = useState({ open: false, msg: "", type: "info" });
 
-  useEffect(() => {
-    fetchUserAndData();
-  }, []);
-
-  const fetchUserAndData = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    setCurrentUser(user?.id);
-    fetchData();
-  };
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     // Fetch Categories
     const { data: catData, error } = await supabase
       .from("categories")
@@ -174,16 +164,27 @@ export default function Admin() {
     if (!error) setCategories(catData || []);
 
     // Fetch Usage Counts
-    const { data: transData } = await supabase
-      .from("transactions")
-      .select("category1_id, category2_id");
+    let transData;
+    try {
+      transData = await readTransactions(supabase, "category1_id, category2_id");
+    } catch (error) {
+      setToast({ open: true, msg: error.message, type: "error" });
+      return;
+    }
     const countMap = {};
     transData?.forEach((t) => {
       countMap[t.category1_id] = (countMap[t.category1_id] || 0) + 1;
       countMap[t.category2_id] = (countMap[t.category2_id] || 0) + 1;
     });
     setCounts(countMap);
-  };
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setCurrentUser(user?.id);
+      if (user) fetchData();
+    });
+  }, [fetchData]);
 
   const handleAdd = async (name, type) => {
     // Database Insert
