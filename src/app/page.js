@@ -201,7 +201,7 @@ export default function Dashboard() {
 
       {/* Summary Cards */}
       <Grid container spacing={3} mb={4}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card sx={{ borderRadius: 4, bgcolor: "#e8f5e9", height: "100%" }}>
             <CardContent>
               <Stack
@@ -232,7 +232,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card sx={{ borderRadius: 4, bgcolor: "#ffebee", height: "100%" }}>
             <CardContent>
               <Stack
@@ -263,7 +263,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card sx={{ borderRadius: 4, bgcolor: "#e3f2fd", height: "100%" }}>
             <CardContent>
               <Stack
@@ -300,7 +300,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card sx={{ borderRadius: 4, bgcolor: "#e0f2f1", height: "100%" }}>
             <CardContent>
               <Stack
@@ -335,7 +335,7 @@ export default function Dashboard() {
 
       {/* Advanced Charts */}
       <Grid container spacing={4}>
-        <Grid item xs={12}>
+        <Grid size={12}>
           <Paper
             sx={{
               p: 4,
@@ -398,7 +398,7 @@ export default function Dashboard() {
           </Paper>
         </Grid>
 
-        <Grid item xs={12}>
+        <Grid size={12}>
           <Paper
             sx={{
               p: 4,

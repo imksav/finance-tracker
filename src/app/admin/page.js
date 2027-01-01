@@ -248,7 +248,7 @@ export default function Admin() {
         Category Management
       </Typography>
       <Grid container spacing={4}>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }}>
           <CategoryManager
             title="Manage Types (Income/Expense)"
             type="c1"
@@ -259,7 +259,7 @@ export default function Admin() {
             onDelete={handleDelete}
           />
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }}>
           <CategoryManager
             title="Manage Sources (Groceries/Rent)"
             type="c2"

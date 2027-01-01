@@ -26,7 +26,8 @@ import SearchIcon from "@mui/icons-material/Search";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { format } from "date-fns";
+import { exportRows, pdfSummary } from "@/lib/exports.mjs";
+import { format, parseISO } from "date-fns";
 
 export default function Reports() {
   const { currency } = useCurrency();
@@ -67,15 +68,7 @@ export default function Reports() {
   // EXPORT TO EXCEL
   // -------------------------
   const exportExcel = () => {
-    const ws = XLSX.utils.json_to_sheet(
-      transactions.map((t) => ({
-        Date: t.date,
-        Type: t.category1?.name,
-        Category: t.category2?.name,
-        Amount: t.amount,
-        Note: t.note,
-      }))
-    );
+    const ws = XLSX.utils.json_to_sheet(exportRows(transactions));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");
     XLSX.writeFile(wb, `Report_${filters.start}_to_${filters.end}.xlsx`);
@@ -115,13 +108,10 @@ export default function Reports() {
     // --- SUMMARY SECTION (Left Aligned below header) ---
     doc.setFontSize(10);
     doc.setTextColor(0);
-    doc.text(`Total Income: ${currency}${stats.income.toFixed(2)}`, 14, 48);
-    doc.text(`Total Outflow: ${currency}${stats.outflow.toFixed(2)}`, 80, 48);
-    doc.text(
-      `Net Balance: ${currency}${stats.net.toFixed(2)}`,
-      150,
-      48
-    );
+    const [income, outflow, net] = pdfSummary(transactions, currency);
+    doc.text(income, 14, 48);
+    doc.text(outflow, 80, 48);
+    doc.text(net, 150, 48);
 
     // --- TABLE GENERATION ---
     const tableColumn = ["Date", "Type", "Category", "Note", "Amount"];
@@ -197,7 +187,7 @@ export default function Reports() {
       {/* 1. Filter Section */}
       <Paper sx={{ p: 3, mb: 4 }}>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
               label="Start Date"
               type="date"
@@ -209,7 +199,7 @@ export default function Reports() {
               }
             />
           </Grid>
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
               label="End Date"
               type="date"
@@ -219,14 +209,14 @@ export default function Reports() {
               onChange={(e) => setFilters({ ...filters, end: e.target.value })}
             />
           </Grid>
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <Button
               variant="contained"
               size="large"
               fullWidth
               startIcon={<SearchIcon />}
               onClick={() => fetchReport(filters)}
-              disabled={loading}
+              disabled={loading || !filters.start || !filters.end || filters.start > filters.end}
             >
               {loading ? "Generating..." : "Generate Report"}
             </Button>
@@ -326,7 +316,7 @@ export default function Reports() {
               transactions.map((t, index) => (
                 <TableRow key={index} hover>
                   <TableCell>
-                    {format(new Date(t.date), "MMM dd, yyyy")}
+                    {format(parseISO(t.date), "MMM dd, yyyy")}
                   </TableCell>
                   <TableCell>
                     <Chip

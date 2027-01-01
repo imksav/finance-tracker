@@ -1,4 +1,5 @@
 "use client";
+import { previewImport } from "@/lib/import.mjs";
 import { readTransactions } from "@/lib/finance.mjs";
 import { useState, useEffect, useCallback, useRef } from "react"; // Added useRef
 import { supabase } from "@/lib/supabase";
@@ -21,7 +22,8 @@ import {
   useMediaQuery,
   CircularProgress,
   Container,
-  Alert, // Added Alert
+  Alert,
+  Dialog, DialogTitle, DialogContent, DialogActions,
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import FavoriteIcon from "@mui/icons-material/Favorite"; // You can also use Face3Icon if you prefer an avatar
@@ -33,7 +35,8 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 import FlightIcon from "@mui/icons-material/Flight";
 import * as XLSX from "xlsx";
-import { format } from "date-fns";
+import { exportRows } from "@/lib/exports.mjs";
+import { format, parseISO } from "date-fns";
 
 export default function Transactions() {
   const { currency } = useCurrency();
@@ -44,13 +47,14 @@ export default function Transactions() {
   const [transactions, setTransactions] = useState([]);
   const [cats1, setCats1] = useState([]); // Types (Income/Expense)
   const [cats2, setCats2] = useState([]); // Categories (Rent/Food)
+  const [preview, setPreview] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [importMsg, setImportMsg] = useState(null); // Feedback for import
 
   // Form State
   const [form, setForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: format(new Date(), "yyyy-MM-dd"),
     amount: "",
     note: "",
     c1: "",
@@ -69,7 +73,7 @@ export default function Transactions() {
     // 2. Get Transactions
     try {
       const rows = await readTransactions(supabase,
-        "date, amount, note, created_at, category1:categories!category1_id(name), category2:categories!category2_id(name)");
+        "date, amount, note, created_at, category1_id, category2_id, category1:categories!category1_id(name), category2:categories!category2_id(name)");
       setTransactions(rows);
     } catch (error) {
       setTransactions([]);
@@ -108,134 +112,59 @@ export default function Transactions() {
 
   const handleDelete = async (id) => {
     if (!confirm("Delete this transaction?")) return;
-    await supabase.from("transactions").delete().eq("id", id);
+    const { error } = await supabase.from("transactions").delete().eq("id", id);
+    if (error) return setImportMsg({ type: "error", text: error.message });
     fetchData();
   };
 
   const exportToExcel = () => {
-    const ws = XLSX.utils.json_to_sheet(
-      transactions.map((t) => ({
-        Date: t.date,
-        Type: t.category1?.name,
-        Category: t.category2?.name,
-        Amount: t.amount,
-        Note: t.note,
-      })),
-    );
+    const ws = XLSX.utils.json_to_sheet(exportRows(transactions));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Transactions");
     XLSX.writeFile(wb, "finance_data.xlsx");
   };
 
-  // ----------------------------------------------------------------
-  // IMPORT LOGIC START
-  // ----------------------------------------------------------------
-  const handleImportClick = () => {
-    fileInputRef.current.click();
-  };
-
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = async event => {
+    const file = event.target.files[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json(ws); // Convert to JSON
-
-        if (data.length === 0) {
-          setImportMsg({ type: "error", text: "File is empty." });
-          return;
-        }
-
-        // Prepare Bulk Insert Array
-        const newTransactions = [];
-        let skipped = 0;
-
-        // Create Helper Maps for fast ID lookup (Name -> ID)
-        // e.g. { "Income": "uuid-1", "Expense": "uuid-2" }
-        const typeMap = {};
-        cats1.forEach((c) => (typeMap[c.name.toLowerCase()] = c.id));
-
-        const catMap = {};
-        cats2.forEach((c) => (catMap[c.name.toLowerCase()] = c.id));
-
-        // Loop through Excel rows
-        for (const row of data) {
-          // Excel Column Names matching: Date, Amount, Type, Category, Note
-          // We lowercase keys to be safe
-          const rDate = row["Date"] || row["date"];
-          const rAmount = row["Amount"] || row["amount"];
-          const rType = row["Type"] || row["type"]; // e.g. "Expense"
-          const rCat = row["Category"] || row["category"]; // e.g. "Groceries"
-          const rNote = row["Note"] || row["note"] || "";
-
-          if (!rDate || !rAmount || !rType || !rCat) {
-            skipped++;
-            continue; // Skip invalid rows
-          }
-
-          // Find IDs
-          const typeId = typeMap[rType.toString().trim().toLowerCase()];
-          const catId = catMap[rCat.toString().trim().toLowerCase()];
-
-          if (typeId && catId) {
-            // Handle Excel Date format if necessary (Excel sometimes returns numbers)
-            let finalDate = rDate;
-            if (typeof rDate === "number") {
-              // Convert Excel serial date to JS Date
-              const d = new Date(Math.round((rDate - 25569) * 86400 * 1000));
-              finalDate = d.toISOString().split("T")[0];
-            }
-
-            newTransactions.push({
-              date: finalDate,
-              amount: rAmount,
-              category1_id: typeId,
-              category2_id: catId,
-              note: rNote,
-            });
-          } else {
-            skipped++; // Skip if category names don't match database
-          }
-        }
-
-        if (newTransactions.length > 0) {
-          const { error } = await supabase
-            .from("transactions")
-            .insert(newTransactions);
-          if (error) throw error;
-          setImportMsg({
-            type: "success",
-            text: `Imported ${newTransactions.length} transactions! (${skipped} skipped)`,
-          });
-          fetchData(); // Refresh list
-        } else {
-          setImportMsg({
-            type: "warning",
-            text: `No matching categories found. Check your spelling. (${skipped} rows skipped)`,
-          });
-        }
-      } catch (error) {
-        console.error(error);
-        setImportMsg({
-          type: "error",
-          text: "Import failed: " + error.message,
-        });
-      }
-
-      // Reset input so same file can be selected again if needed
-      e.target.value = "";
-    };
-    reader.readAsBinaryString(file);
+    event.target.value = "";
+    setLoading(true);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: "yyyy-mm-dd" });
+      if (!rows.length) throw new Error("The worksheet is empty.");
+      const current = await readTransactions(supabase, "date, amount, note, category1_id, category2_id");
+      setPreview(previewImport(rows, cats1, cats2, current));
+    } catch (error) {
+      setImportMsg({ type: "error", text: error.message });
+    } finally {
+      setLoading(false);
+    }
   };
-  // ----------------------------------------------------------------
-  // IMPORT LOGIC END
-  // ----------------------------------------------------------------
+
+  const ready = preview.filter(item => item.row);
+  const confirmImport = async () => {
+    setLoading(true);
+    try {
+      const current = await readTransactions(supabase, "date, amount, note, category1_id, category2_id");
+      const checked = previewImport(ready.map(item => item.fields), cats1, cats2, current);
+      if (checked.some(item => item.issue)) {
+        setPreview(previewImport(preview.map(item => item.fields), cats1, cats2, current));
+        return;
+      }
+      const { error } = await supabase.from("transactions").insert(ready.map(item => item.row));
+      if (error) throw error;
+      setPreview([]);
+      setImportMsg({ type: "success", text: `Imported ${ready.length} transactions.` });
+      await fetchData();
+    } catch (error) {
+      setPreview([]);
+      setImportMsg({ type: "error", text: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getTypeStyles = (typeName) => {
     if (typeName === "Income")
@@ -291,7 +220,8 @@ export default function Transactions() {
             <Button
               variant="outlined"
               startIcon={<UploadFileIcon />}
-              onClick={handleImportClick}
+              disabled={loading || fetching || !cats1.length || !cats2.length}
+              onClick={() => fileInputRef.current.click()}
               size="small"
             >
               Import
@@ -309,7 +239,23 @@ export default function Transactions() {
           </Stack>
         </Stack>
 
-        {/* Import Message Feedback */}
+        <Dialog open={preview.length > 0} onClose={() => !loading && setPreview([])} fullWidth>
+          <DialogTitle>Review import</DialogTitle>
+          <DialogContent dividers>
+            <Typography gutterBottom>{ready.length} ready, {preview.length - ready.length} skipped</Typography>
+            {preview.map(({ line, fields, issue }) => (
+              <Box key={line} sx={{ py: 1, overflowWrap: "any" }}>
+                <Typography>Row {line} · {fields.date} · {fields.type} · {fields.category} · {fields.amount}</Typography>
+                {fields.note && <Typography variant="body2">{fields.note}</Typography>}
+                {issue && <Typography color="error">{issue}</Typography>}
+              </Box>
+            ))}
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={loading} onClick={() => setPreview([])}>Cancel</Button>
+            <Button disabled={loading || !ready.length} onClick={confirmImport}>Import {ready.length} rows</Button>
+          </DialogActions>
+        </Dialog>
         {importMsg && (
           <Alert
             severity={importMsg.type}
@@ -425,6 +371,7 @@ export default function Transactions() {
           </Box>
         ) : (
           <Stack spacing={2} sx={{ pb: 10 }}>
+            {!transactions.length && <Typography>No transactions found.</Typography>}
             {transactions.map((t) => {
               const styles = getTypeStyles(t.category1?.name);
               return (
@@ -467,7 +414,7 @@ export default function Transactions() {
                           {t.note || t.category1?.name}
                         </Typography>
                         <Typography variant="caption" color="text.disabled">
-                          {format(new Date(t.date), "MMM dd, yyyy")}
+                          {format(parseISO(t.date), "MMM dd, yyyy")}
                         </Typography>
                       </Box>
                     </Box>

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
+import { previewImport } from "../src/lib/import.mjs";
+import { exportRows, pdfSummary } from "../src/lib/exports.mjs";
 import { dashboardTotals, readTransactions, profileSettings } from "../src/lib/finance.mjs";
 
 const entry = (name, amount, date = "2025-01-15") => ({
@@ -47,9 +49,28 @@ function mockClient(fail = false) {
 test("server page caps still allow a complete Excel round trip", async () => {
   const rows = await readTransactions(mockClient(), "amount");
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Transactions");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(exportRows(rows)), "Transactions");
   const result = XLSX.read(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
   assert.equal(XLSX.utils.sheet_to_json(result.Sheets.Transactions).length, 1205);
+});
+
+test("import review identifies existing and repeated entries and rejects malformed data", () => {
+  const types = [{ id: 1, name: "Income" }];
+  const categories = [{ id: 2, name: "Salary" }];
+  const row = { Date: "2025-01-01", Type: "Income", Category: "Salary", Amount: "10.00" };
+  const result = previewImport([row, row, { ...row, Date: "2025-02-30" },
+    { ...row, Amount: "-1" }, { ...row, Category: "Unknown" }], types, categories, []);
+  assert.equal(result.filter(item => item.row).length, 1);
+  assert.equal(result[1].issue, "Possible duplicate");
+  assert.equal(previewImport([row], types, categories, [result[0].row])[0].issue, "Possible duplicate");
+});
+
+test("PDF totals include Wife and Settlement without counting loans", () => {
+  const rows = [entry("Income", 100), entry("Wife", 3), entry("Expense", 5),
+    entry("Settlement", 10), entry("Loan", 20)];
+  assert.deepEqual(pdfSummary(rows, "£"), [
+    "Total Income: £100.00", "Total Outflow: £18.00", "Net Balance: £82.00",
+  ]);
 });
 
 test("failed pages reject the whole result", async () => {

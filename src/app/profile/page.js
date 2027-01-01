@@ -142,7 +142,7 @@ export default function Profile() {
 
         <Grid container spacing={3}>
           {/* Currency Field */}
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <TextField
               label="Currency Symbol"
               placeholder="e.g. $, £, ₹"
@@ -156,7 +156,7 @@ export default function Profile() {
           </Grid>
 
           {/* NEW: Initial Bank Balance Field */}
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <TextField
               label="Initial Bank Balance"
               placeholder="0.00"
@@ -177,7 +177,7 @@ export default function Profile() {
           </Grid>
 
           {/* Save Button */}
-          <Grid item xs={12}>
+          <Grid size={12}>
             <Button
               variant="contained"
               onClick={handleSaveSettings}
@@ -228,7 +228,7 @@ export default function Profile() {
 
         <form onSubmit={handlePasswordUpdate}>
           <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 label="New Password"
                 type="password"
@@ -240,7 +240,7 @@ export default function Profile() {
                 }
               />
             </Grid>
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 label="Confirm Password"
                 type="password"
@@ -252,7 +252,7 @@ export default function Profile() {
                 }
               />
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={12}>
               <Button
                 type="submit"
                 variant="outlined"
