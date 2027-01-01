@@ -64,7 +64,18 @@ export default function Accounts() {
           {accounts ? "Add account" : "Plan account"}
         </Button>
       </Stack>
-      {!accounts && <Alert severity="info">Account planning is temporary. Drafts disappear when you leave this page. Saving accounts and transfers requires the reviewed database migration.</Alert>}
+      {!accounts && <Alert severity="info">
+        <Typography fontWeight={600}>Do I need separate accounts?</Typography>
+        <Typography variant="body2" mt={0.5}>
+          If you track one combined balance, you can keep using Overview and Transactions.
+          Separate accounts help you see what is in the bank and what you hold in cash.
+          Moving money between them leaves your total unchanged.
+        </Typography>
+        <Typography variant="body2" mt={1}>
+          Plan account lets you try names, types and currencies. Drafts disappear when you leave.
+          Review the comparison below before approving any move of historical transactions.
+        </Typography>
+      </Alert>}
       {accounts && <Stack gap={1}>
         <Alert severity="info">Account entries are separate from legacy transactions until migration. Record each payment only once.</Alert>
         <TextField label="Balances through" type="date" value={history?.date ?? today}

@@ -1,24 +1,28 @@
-import { format, parseISO, startOfWeek } from "date-fns";
-import { cents } from "./finance.mjs";
+import { format, startOfWeek, startOfMonth, endOfWeek, endOfMonth, subWeeks, subMonths } from "date-fns";
+import { cents, summarize } from "./finance.mjs";
 
-export function spendingByPeriod(rows, interval) {
-  const periods = new Map();
-  for (const row of rows) {
+export function categoryOverview(rows, today, interval, offset = 0) {
+  const weekly = interval === "week";
+  const options = { weekStartsOn: 1 };
+  const period = weekly ? subWeeks(today, offset) : subMonths(today, offset);
+  const start = weekly ? startOfWeek(period, options) : startOfMonth(period);
+  const end = offset === 0 ? today : weekly ? endOfWeek(period, options) : endOfMonth(period);
+  const first = format(start, "yyyy-MM-dd");
+  const last = format(end, "yyyy-MM-dd");
+  const selected = rows.filter(row => row.date >= first && row.date <= last);
+  const categories = new Map();
+  for (const row of selected) {
     const type = row.category1?.name;
-    if (type !== "Expense" && type !== "Wife") continue;
-    const key = interval === "week"
-      ? format(startOfWeek(parseISO(row.date), { weekStartsOn: 1 }), "yyyy-MM-dd")
-      : row.date.slice(0, 7) + "-01";
-    const period = periods.get(key) ?? { total: 0, categories: new Map() };
+    if (!["Income", "Expense", "Wife"].includes(type)) continue;
     const name = row.category2?.name || "Uncategorized";
-    const amount = cents(row.amount);
-    period.total += amount;
-    period.categories.set(name, (period.categories.get(name) ?? 0) + amount);
-    periods.set(key, period);
+    const totals = categories.get(name) ?? { name, income: 0, expense: 0 };
+    totals[type === "Income" ? "income" : "expense"] += cents(row.amount);
+    categories.set(name, totals);
   }
-  return [...periods].sort(([a], [b]) => b.localeCompare(a)).map(([start, period]) => ({
-    start, total: period.total / 100,
-    categories: [...period.categories].sort((a, b) => b[1] - a[1])
-      .map(([name, value]) => ({ name, amount: value / 100 })),
-  }));
+  return {
+    start, end, stats: summarize(selected),
+    categories: [...categories.values()]
+      .sort((a, b) => b.expense - a.expense || b.income - a.income || a.name.localeCompare(b.name))
+      .map(({ name, income, expense }) => ({ name, income: income / 100, expense: expense / 100 })),
+  };
 }

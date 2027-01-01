@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
-import { spendingByPeriod } from "../src/lib/spending.mjs";
+import { categoryOverview } from "../src/lib/spending.mjs";
 import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
 import { previewImport } from "../src/lib/import.mjs";
@@ -19,10 +19,16 @@ test("weekly spending crosses calendar years and monthly totals break down by ca
     entry("Expense", 1, "2025-01-06"),
     entry("Settlement", 50), entry("Income", 20), entry("Loan", 17),
   ];
-  const weeks = spendingByPeriod(rows, "week");
-  assert.deepEqual(weeks.map(w => [w.start, w.total]), [["2025-01-06", 1], ["2024-12-30", 14.42]]);
-  assert.deepEqual(weeks[1].categories, [{ name: "Food", amount: 14.42 }]);
-  assert.deepEqual(spendingByPeriod(rows, "month").map(m => m.total), [3.1, 12.32]);
+  const today = new Date(2025, 0, 15);
+  const week = categoryOverview(rows, today, "week", 2);
+  assert.equal(week.stats.expense, 14.42);
+  assert.deepEqual(week.categories, [{ name: "Food", income: 0, expense: 14.42 }]);
+  const month = categoryOverview(rows, today, "month");
+  assert.equal(month.stats.expense, 3.1);
+  assert.equal(month.stats.income, 20);
+  assert.equal(month.categories.find(item => item.name === "Uncategorized").income, 20);
+  assert.equal(categoryOverview(rows, today, "month", 1).stats.expense, 12.32);
+  assert.equal(categoryOverview(rows, new Date(2025, 0, 1), "month").stats.expense, 0);
 });
 
 test("preview shows the difference without assigning an opening balance", () => {

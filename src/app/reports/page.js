@@ -28,7 +28,6 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { exportRows, pdfSummary } from "@/lib/exports.mjs";
 import { format, parseISO, startOfWeek, endOfWeek, subMonths } from "date-fns";
-import Spending from "./Spending";
 
 export default function Reports() {
   const { currency } = useCurrency();
@@ -296,7 +295,6 @@ export default function Reports() {
         </Stack>
       )}
 
-      {reportPeriod && <Spending rows={transactions} currency={currency} />}
       {/* 3. Data Table */}
       <TableContainer component={Paper} elevation={2}>
         <Table sx={{ minWidth: 560 }}>

@@ -3,6 +3,7 @@ import { readTransactions, dashboardTotals, cents } from "@/lib/finance.mjs";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
+import CategoryOverview from "./CategoryOverview";
 import Link from "next/link";
 import { Button } from "@mui/material";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
@@ -80,7 +81,7 @@ export default function Dashboard() {
   const [currentBankBalance, setBalance] = useState(null);
   const [error, setError] = useState("");
   const [monthlyData, setMonthlyData] = useState([]);
-  const [categoryData, setCategoryData] = useState([]);
+  const [history, setHistory] = useState([]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -97,7 +98,7 @@ export default function Dashboard() {
       const rows = await readTransactions(supabase,
         "amount, date, created_at, category1:categories!category1_id(name), category2:categories!category2_id(name)");
       const { period, balance, stats } = dashboardTotals(rows, profile, start, format(today, "yyyy-MM-dd"));
-      const catExpenseMap = {};
+      setHistory(rows);
       const monthMap = {};
       for (let i = 0; i < 12; i++) {
         const d = subMonths(today, i);
@@ -118,12 +119,6 @@ export default function Dashboard() {
             monthMap[monthKey].Expense += val;
         }
 
-        // FIXED: Removed the extra space in "Wife"
-        if (type === "Expense" || type === "Wife") {
-          const c2 = t.category2?.name;
-          if (c2) catExpenseMap[c2] = (catExpenseMap[c2] || 0) + val;
-        }
-
       });
       setStats(stats);
       setBalance(balance);
@@ -132,11 +127,6 @@ export default function Dashboard() {
         (a, b) => a.sortDate - b.sortDate,
       );
       setMonthlyData(sortedMonths.map(month => ({ ...month, Income: month.Income / 100, Expense: month.Expense / 100 })));
-      const scatterArr = Object.keys(catExpenseMap).map((k) => ({
-        name: k,
-        value: catExpenseMap[k] / 100,
-      }));
-      setCategoryData(scatterArr.sort((a, b) => b.value - a.value));
     };
 
     loadData().catch(err => setError(err.message));
@@ -164,6 +154,7 @@ export default function Dashboard() {
         </Typography>
         <Typography variant="body2" color="#c2d2dc">All transactions through today</Typography>
       </Paper>
+      <CategoryOverview rows={history} currency={currency} />
       <Typography variant="body2" fontWeight={600} color="text.secondary" mb={1.5}>
         Last 12 months
       </Typography>
@@ -190,7 +181,7 @@ export default function Dashboard() {
         ))}
       </Grid>
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, lg: 8 }} sx={{ minWidth: 0 }}>
+        <Grid size={12} sx={{ minWidth: 0 }}>
           <Paper
             sx={{
               p: { xs: 1.5, sm: 3 },
@@ -249,26 +240,6 @@ export default function Dashboard() {
                 />
               </BarChart>
             </ResponsiveContainer>
-          </Paper>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 4 }} sx={{ minWidth: 0 }}>
-          <Paper sx={{ p: 2.5, height: "100%" }}>
-            <Typography variant="h6" mb={2}>Expenses by category</Typography>
-            {!categoryData.length && <Typography color="text.secondary">No expenses this period.</Typography>}
-            <Stack spacing={2} sx={{ maxHeight: 320, overflowY: "auto" }}>
-              {categoryData.map(({ name, value }) => (
-                <Box key={name}>
-                  <Stack direction="row" justifyContent="space-between" gap={1} mb={0.75}>
-                    <Typography variant="body2">{name}</Typography>
-                    <Typography variant="body2" fontWeight={600}>{currency}{value.toLocaleString()}</Typography>
-                  </Stack>
-                  <Box sx={{ height: 7, borderRadius: 5, bgcolor: "#e7eeef" }}>
-                    <Box sx={{ height: 7, borderRadius: 5, bgcolor: "#159579", width: stats.expense ? Math.min(100, Math.max(0, value / stats.expense * 100)) + "%" : 0 }} />
-                  </Box>
-                </Box>
-              ))}
-            </Stack>
           </Paper>
         </Grid>
       </Grid>
