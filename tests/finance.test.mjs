@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
-import { planPeriod, planProgress } from "../src/lib/planning.mjs";
+import { planPeriod, planProgress, occurrences } from "../src/lib/planning.mjs";
 import { categoryOverview } from "../src/lib/spending.mjs";
 import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
@@ -29,6 +29,27 @@ test("plans span calendar boundaries and count spending only through today", () 
   assert.equal(result.spent, 21.45);
   assert.equal(result.remaining, -1.45);
   assert.equal(result.items[0].remaining, -0.45);
+});
+
+test("recurring and occasional costs share a custom date range without losing month-end anchors", () => {
+  const period = { start: "2024-01-31", end: "2024-03-31" };
+  const today = "2024-02-01";
+  const rent = { id: "1", limit: 80000, frequency: "monthly", first: period.start };
+  assert.deepEqual(occurrences(rent, period, today), { count: 3, next: "2024-02-29" });
+  assert.equal(occurrences(rent, period, "2024-03-01").next, "2024-03-31");
+  const result = planProgress([], [
+    rent,
+    { id: "2", limit: 5000, frequency: "weekly", first: period.start },
+    { id: "3", limit: 300, frequency: "daily", first: period.start },
+    { id: "4", limit: 1500, frequency: "occasional", count: 2 },
+    { id: "5", limit: 4000 },
+  ], period, today);
+  assert.deepEqual(result.items.map(item => item.count), [3, 9, 61, 2, 1]);
+  assert.equal(result.budget, 3103);
+  assert.equal(result.reserved, 2400);
+  assert.equal(result.dailyAllowance, 703 / 60);
+  assert.equal(occurrences({ frequency: "weekdays", first: period.start }, period, today).count, 43);
+  assert.equal(occurrences({ frequency: "monthly", first: "" }, period, today).count, 0);
 });
 
 test("overall settlement total stays independent of the selected chart period", () => {
