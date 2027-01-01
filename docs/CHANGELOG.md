@@ -1,4 +1,10 @@
-# Version 2.0 development
+# Finance Tracker releases
+
+## 2.0.0
+
+Released the redesigned dashboard, all-time totals, selectable charts, recurring budgets, category management, password recovery and Vyshqora Technologies footer. Mobile navigation uses four primary destinations and a top-right menu. Accounts is hidden pending separate review. The release uses the existing database and does not run ledger SQL.
+
+## Development history
 
 ## Phase 5
 
