@@ -63,6 +63,23 @@ export function dashboardTotals(rows, profile, start, today) {
   return { balance: balance / 100, period, stats: summarize(period) };
 }
 
+export function exportComparison(rows, start, today) {
+  const settlement = { earlier: 0, recent: 0, future: 0 };
+  const counts = { earlier: 0, recent: 0, future: 0 };
+  for (const row of rows) {
+    if (row.category1?.name !== "Settlement") continue;
+    const range = row.date < start ? "earlier" : row.date > today ? "future" : "recent";
+    settlement[range] += cents(row.amount);
+    counts[range]++;
+  }
+  return {
+    all: summarize(rows),
+    ranges: Object.entries(settlement).map(([range, value]) => ({
+      range, amount: value / 100, count: counts[range],
+    })),
+  };
+}
+
 export function profileSettings(id, currency, balance, savedBalance, timestamp) {
   const settings = { id, currency: currency.trim() };
   if (cents(balance) !== cents(savedBalance)) {

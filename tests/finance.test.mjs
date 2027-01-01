@@ -6,10 +6,25 @@ import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
 import { previewImport } from "../src/lib/import.mjs";
 import { exportRows, pdfSummary } from "../src/lib/exports.mjs";
-import { dashboardTotals, readTransactions, profileSettings } from "../src/lib/finance.mjs";
+import { dashboardTotals, readTransactions, profileSettings, exportComparison } from "../src/lib/finance.mjs";
 
 const entry = (name, amount, date = "2025-01-15") => ({
   category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
+});
+
+test("settlement comparison matches the full Excel export and separates both date boundaries", () => {
+  const rows = [
+    entry("Settlement", 100.12, "2024-12-31"),
+    entry("Settlement", 2000, "2025-01-01"),
+    entry("Settlement", 1000, "2025-12-15"),
+    entry("Settlement", 35.01, "2025-12-16"),
+    entry("Expense", 700),
+  ];
+  const result = exportComparison(rows, "2025-01-01", "2025-12-15");
+  const exported = exportRows(rows).filter(row => row.Type === "Settlement");
+  assert.equal(result.all.settlement, exported.reduce((sum, row) => sum + row.Amount, 0));
+  assert.deepEqual(result.ranges.map(row => [row.amount, row.count]), [[100.12, 1], [3000, 2], [35.01, 1]]);
+  assert.equal(dashboardTotals(rows, null, "2025-01-01", "2025-12-15").stats.settlement, 3000);
 });
 
 test("weekly spending crosses calendar years and monthly totals break down by category", () => {

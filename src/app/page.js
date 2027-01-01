@@ -1,11 +1,11 @@
 "use client";
-import { readTransactions, dashboardTotals, cents } from "@/lib/finance.mjs";
+import { readTransactions, dashboardTotals, cents, exportComparison } from "@/lib/finance.mjs";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import CategoryOverview from "./CategoryOverview";
 import Link from "next/link";
-import { Button } from "@mui/material";
+import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
 import {
   Grid,
@@ -72,12 +72,8 @@ function CustomTooltip({ active, payload, label }) {
 export default function Dashboard() {
   const { currency } = useCurrency();
 
-  const [stats, setStats] = useState({
-    income: 0,
-    expense: 0,
-    loan: 0,
-    settlement: 0,
-  });
+  const [summary, setSummary] = useState(null);
+  const [scope, setScope] = useState("recent");
   const [currentBankBalance, setBalance] = useState(null);
   const [error, setError] = useState("");
   const [monthlyData, setMonthlyData] = useState([]);
@@ -97,7 +93,8 @@ export default function Dashboard() {
       const start = format(startOfMonth(subMonths(today, 11)), "yyyy-MM-dd");
       const rows = await readTransactions(supabase,
         "amount, date, created_at, category1:categories!category1_id(name), category2:categories!category2_id(name)");
-      const { period, balance, stats } = dashboardTotals(rows, profile, start, format(today, "yyyy-MM-dd"));
+      const end = format(today, "yyyy-MM-dd");
+      const { period, balance, stats } = dashboardTotals(rows, profile, start, end);
       setHistory(rows);
       const monthMap = {};
       for (let i = 0; i < 12; i++) {
@@ -120,7 +117,7 @@ export default function Dashboard() {
         }
 
       });
-      setStats(stats);
+      setSummary({ recent: stats, start, end, ...exportComparison(rows, start, end) });
       setBalance(balance);
 
       const sortedMonths = Object.values(monthMap).sort(
@@ -133,7 +130,12 @@ export default function Dashboard() {
   }, []);
 
   if (error) return <Alert severity="error">{error}</Alert>;
-  if (currentBankBalance === null) return <Typography>Loading dashboard…</Typography>;
+  if (!summary || currentBankBalance === null) return <Typography>Loading dashboard…</Typography>;
+  const stats = summary[scope];
+  const money = value => currency + value.toLocaleString(undefined, { minimumFractionDigits: 2 });
+  const first = format(parseISO(summary.start), "d MMM yyyy");
+  const last = format(parseISO(summary.end), "d MMM yyyy");
+  const labels = { earlier: "Before " + first, recent: first + " – " + last, future: "After " + last };
 
   return (
     <Box>
@@ -155,8 +157,16 @@ export default function Dashboard() {
         <Typography variant="body2" color="#c2d2dc">All transactions through today</Typography>
       </Paper>
       <CategoryOverview rows={history} currency={currency} />
-      <Typography variant="body2" fontWeight={600} color="text.secondary" mb={1.5}>
-        Last 12 months
+      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={1.5}>
+        <Typography variant="h6">Transaction totals</Typography>
+        <ToggleButtonGroup exclusive value={scope} size="small" aria-label="Transaction totals period"
+          onChange={(_, value) => value && setScope(value)}>
+          <ToggleButton value="recent">Last 12 months</ToggleButton>
+          <ToggleButton value="all">All exported dates</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" mb={1.5}>
+        {scope === "recent" ? labels.recent : "All transactions in the Transactions Excel export, including future dates."}
       </Typography>
       <Grid container spacing={2} mb={3}>
         {[
@@ -173,13 +183,29 @@ export default function Dashboard() {
                   <Typography variant="body2" color="text.secondary" fontWeight={600}>{label}</Typography>
                 </Stack>
                 <Typography sx={{ mt: 1, fontSize: "clamp(1rem, 2vw, 1.5rem)", fontWeight: 700, letterSpacing: "-.025em" }}>
-                  {currency}{amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {money(amount)}
                 </Typography>
               </CardContent>
             </Card>
           </Grid>
         ))}
       </Grid>
+      <Paper sx={{ p: 2.5, mb: 3 }}>
+        <Typography variant="h6" mb={1}>Settlements in the Excel export</Typography>
+        {summary.ranges.map(({ range, count, amount }) => (
+          <Stack key={range} direction="row" justifyContent="space-between" gap={1} py={0.75}>
+            <Typography variant="body2" color="text.secondary">
+              {labels[range]} · {count} {count === 1 ? "entry" : "entries"}
+            </Typography>
+            <Typography variant="body2" fontWeight={600}>{money(amount)}</Typography>
+          </Stack>
+        ))}
+        <Stack direction="row" justifyContent="space-between" gap={1} pt={1.5} mt={1}
+          sx={{ borderTop: "1px solid", borderColor: "divider" }}>
+          <Typography fontWeight={600}>All exported settlements</Typography>
+          <Typography fontWeight={700}>{money(summary.all.settlement)}</Typography>
+        </Stack>
+      </Paper>
       <Grid container spacing={2}>
         <Grid size={12} sx={{ minWidth: 0 }}>
           <Paper
@@ -188,7 +214,7 @@ export default function Dashboard() {
             }}
           >
             <Typography variant="h6" fontWeight="bold" mb={3}>
-              Cash flow
+              Cash flow · Last 12 months
             </Typography>
             <ResponsiveContainer width="100%" height={310}>
               <BarChart
