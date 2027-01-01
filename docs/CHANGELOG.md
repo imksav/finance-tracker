@@ -1,5 +1,11 @@
 # Version 2.0 development
 
+## Phase 5
+
+Reviewed the supplied schema and added a read-only ledger comparison, temporary account planning, draft account SQL, historical balances, transfers and weekly and monthly spending by category. The legacy ledger remains active. No live migration was executed.
+
+The first SQL test failed on a reserved word in the test setting and lint caught an unclosed JSX expression. Both were corrected. Run node --test tests/*.test.mjs for the synthetic regression suite including the local PostgreSQL checks. Production policies, real account balances and concurrent writes require further review.
+
 ## Phase 4
 
 Added searchable categories, personal entry management, ownership checks, password recovery and 13 Supabase email templates. Added a read-only schema review query for the SQL Editor. The category workflow assumes categories.user_id is nullable for shared entries. Verify the schema, RLS and foreign keys before release.

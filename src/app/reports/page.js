@@ -27,7 +27,8 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { exportRows, pdfSummary } from "@/lib/exports.mjs";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, startOfWeek, endOfWeek, subMonths } from "date-fns";
+import Spending from "./Spending";
 
 export default function Reports() {
   const { currency } = useCurrency();
@@ -40,10 +41,12 @@ export default function Reports() {
   const lastDay = format(new Date(date.getFullYear(), date.getMonth() + 1, 0), "yyyy-MM-dd");
   const [reportPeriod, setReportPeriod] = useState(null);
   const [filters, setFilters] = useState({ start: firstDay, end: lastDay });
+  const [error, setError] = useState("");
   const [stats, setStats] = useState(summarize([]));
 
   const fetchReport = useCallback(async (period) => {
     setLoading(true);
+    setError("");
     setReportPeriod(null);
     setTransactions([]);
     setStats(summarize([]));
@@ -54,7 +57,7 @@ export default function Reports() {
       setTransactions(data);
       setReportPeriod(period);
     } catch (error) {
-      alert(error.message);
+      setError(error.message);
     } finally {
       setLoading(false);
     }
@@ -186,6 +189,18 @@ export default function Reports() {
 
       {/* 1. Filter Section */}
       <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+        <Stack direction="row" flexWrap="wrap" gap={1} mb={2}>
+          {[
+            ["This week", format(startOfWeek(date, { weekStartsOn: 1 }), "yyyy-MM-dd"), format(endOfWeek(date, { weekStartsOn: 1 }), "yyyy-MM-dd")],
+            ["This month", firstDay, lastDay],
+            ["Last 12 months", format(subMonths(parseISO(firstDay), 11), "yyyy-MM-dd"), lastDay],
+          ].map(([label, start, end]) => (
+            <Button key={label} disabled={loading} variant="outlined" onClick={() => {
+              setFilters({ start, end });
+              fetchReport({ start, end });
+            }}>{label}</Button>
+          ))}
+        </Stack>
         <Grid container spacing={2} alignItems="center">
           <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
@@ -224,6 +239,10 @@ export default function Reports() {
         </Grid>
       </Paper>
 
+      {error && <Typography role="alert" color="error">{error}</Typography>}
+      {reportPeriod && <Typography mb={2} color="text.secondary">
+        {reportPeriod.start} – {reportPeriod.end}
+      </Typography>}
       {/* 2. Summary & Actions */}
       {transactions.length > 0 && (
         <Stack
@@ -277,6 +296,7 @@ export default function Reports() {
         </Stack>
       )}
 
+      {reportPeriod && <Spending rows={transactions} currency={currency} />}
       {/* 3. Data Table */}
       <TableContainer component={Paper} elevation={2}>
         <Table sx={{ minWidth: 560 }}>

@@ -43,6 +43,7 @@ const theme = createTheme({
 
 const links = [
   ["/", "Overview", GridViewRounded],
+  ["/accounts", "Accounts", AccountBalanceWalletRounded],
   ["/transactions", "Transactions", SwapVertRounded],
   ["/reports", "Reports", BarChartRounded],
   ["/admin", "Categories", CategoryRounded],

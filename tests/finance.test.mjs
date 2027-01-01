@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
+import { spendingByPeriod } from "../src/lib/spending.mjs";
+import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
 import { previewImport } from "../src/lib/import.mjs";
 import { exportRows, pdfSummary } from "../src/lib/exports.mjs";
@@ -8,6 +10,31 @@ import { dashboardTotals, readTransactions, profileSettings } from "../src/lib/f
 
 const entry = (name, amount, date = "2025-01-15") => ({
   category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
+});
+
+test("weekly spending crosses calendar years and monthly totals break down by category", () => {
+  const rows = [
+    { ...entry("Expense", 12.32, "2024-12-30"), category2: { name: "Food" } },
+    { ...entry("Wife", 2.10, "2025-01-05"), category2: { name: "Food" } },
+    entry("Expense", 1, "2025-01-06"),
+    entry("Settlement", 50), entry("Income", 20), entry("Loan", 17),
+  ];
+  const weeks = spendingByPeriod(rows, "week");
+  assert.deepEqual(weeks.map(w => [w.start, w.total]), [["2025-01-06", 1], ["2024-12-30", 14.42]]);
+  assert.deepEqual(weeks[1].categories, [{ name: "Food", amount: 14.42 }]);
+  assert.deepEqual(spendingByPeriod(rows, "month").map(m => m.total), [3.1, 12.32]);
+});
+
+test("preview shows the difference without assigning an opening balance", () => {
+  const rows = [entry("Income", 100), entry("Loan", 20), entry("Wife", 30, "2026-01-01")];
+  const result = previewLedger(rows, { initial_balance: 50, balance_updated_at: "2025-01-31T00:00:00Z" }, "2025-03-01");
+  assert.equal(result.balance, 150);
+  assert.equal(result.net, 100);
+  assert.equal(result.difference, 50);
+  assert.equal(result.exceptions.loans, 1);
+  assert.equal(result.future, 1);
+  assert.equal(result.exceptions.backdated, 2);
+  assert.equal(previewLedger([entry("Income", 0.125)], null, "2025-03-01").exceptions.invalid, 1);
 });
 
 test("category actions require ownership and a successful unused count", () => {
