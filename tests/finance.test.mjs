@@ -6,13 +6,13 @@ import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
 import { previewImport } from "../src/lib/import.mjs";
 import { exportRows, pdfSummary } from "../src/lib/exports.mjs";
-import { dashboardTotals, readTransactions, profileSettings, exportComparison } from "../src/lib/finance.mjs";
+import { dashboardTotals, readTransactions, profileSettings, cashFlowBars, summarize } from "../src/lib/finance.mjs";
 
 const entry = (name, amount, date = "2025-01-15") => ({
   category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
 });
 
-test("settlement comparison matches the full Excel export and separates both date boundaries", () => {
+test("overall settlement total stays independent of the selected chart period", () => {
   const rows = [
     entry("Settlement", 100.12, "2024-12-31"),
     entry("Settlement", 2000, "2025-01-01"),
@@ -20,11 +20,22 @@ test("settlement comparison matches the full Excel export and separates both dat
     entry("Settlement", 35.01, "2025-12-16"),
     entry("Expense", 700),
   ];
-  const result = exportComparison(rows, "2025-01-01", "2025-12-15");
+  const result = summarize(rows);
   const exported = exportRows(rows).filter(row => row.Type === "Settlement");
-  assert.equal(result.all.settlement, exported.reduce((sum, row) => sum + row.Amount, 0));
-  assert.deepEqual(result.ranges.map(row => [row.amount, row.count]), [[100.12, 1], [3000, 2], [35.01, 1]]);
+  assert.equal(result.settlement, exported.reduce((sum, row) => sum + row.Amount, 0));
   assert.equal(dashboardTotals(rows, null, "2025-01-01", "2025-12-15").stats.settlement, 3000);
+});
+
+test("chart uses inclusive dates and separates partial months", () => {
+  const rows = [
+    entry("Income", 300, "2024-12-30"), entry("Income", 15, "2024-12-31"),
+    entry("Wife", 3.25, "2025-01-01"), entry("Expense", 10, "2025-01-02"),
+  ];
+  assert.deepEqual(cashFlowBars(rows, "2024-12-31", "2025-01-01"), [
+    { name: "Dec 2024", Income: 15, Expense: 0 },
+    { name: "Jan 2025", Income: 0, Expense: 3.25 },
+  ]);
+  assert.equal(cashFlowBars(rows, "2020-01-01", "2025-01-01").length, 6);
 });
 
 test("weekly spending crosses calendar years and monthly totals break down by category", () => {

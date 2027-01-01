@@ -1,3 +1,5 @@
+import { eachMonthOfInterval, eachYearOfInterval, format, parseISO, differenceInCalendarMonths } from "date-fns";
+
 export async function readTransactions(client, columns, { start, end } = {}) {
   const rows = [];
   const seen = new Set();
@@ -63,21 +65,25 @@ export function dashboardTotals(rows, profile, start, today) {
   return { balance: balance / 100, period, stats: summarize(period) };
 }
 
-export function exportComparison(rows, start, today) {
-  const settlement = { earlier: 0, recent: 0, future: 0 };
-  const counts = { earlier: 0, recent: 0, future: 0 };
+export function cashFlowBars(rows, start, end) {
+  const interval = { start: parseISO(start), end: parseISO(end) };
+  const yearly = differenceInCalendarMonths(interval.end, interval.start) >= 36;
+  const periods = yearly ? eachYearOfInterval(interval) : eachMonthOfInterval(interval);
+  const keyLength = yearly ? 4 : 7;
+  const bars = new Map(periods.map(date => [
+    format(date, yearly ? "yyyy" : "yyyy-MM"),
+    { name: format(date, yearly ? "yyyy" : "MMM yyyy"), Income: 0, Expense: 0 },
+  ]));
   for (const row of rows) {
-    if (row.category1?.name !== "Settlement") continue;
-    const range = row.date < start ? "earlier" : row.date > today ? "future" : "recent";
-    settlement[range] += cents(row.amount);
-    counts[range]++;
+    if (row.date < start || row.date > end) continue;
+    const bar = bars.get(row.date.slice(0, keyLength));
+    const type = row.category1?.name;
+    if (type === "Income") bar.Income += cents(row.amount);
+    if (type === "Expense" || type === "Wife") bar.Expense += cents(row.amount);
   }
-  return {
-    all: summarize(rows),
-    ranges: Object.entries(settlement).map(([range, value]) => ({
-      range, amount: value / 100, count: counts[range],
-    })),
-  };
+  return [...bars.values()].map(bar => ({
+    name: bar.name, Income: bar.Income / 100, Expense: bar.Expense / 100,
+  }));
 }
 
 export function profileSettings(id, currency, balance, savedBalance, timestamp) {
