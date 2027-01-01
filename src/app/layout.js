@@ -143,7 +143,7 @@ function Workspace({ children }) {
         <Box sx={{ maxWidth: 1220, mx: "auto", overflowWrap: "anywhere", minHeight: { md: "calc(100dvh - 72px)" }, display: "flex", flexDirection: "column" }}>
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
-          <Footer />
+          <Footer links={links} />
         </Box>
       </Box>
     </Box>
