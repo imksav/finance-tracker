@@ -45,8 +45,8 @@ const theme = createTheme({
 });
 
 const primaryLinks = [
-  ["/", "Overview", GridViewRounded, "Home"],
-  ["/transactions", "Transactions", SwapVertRounded, "Activity"],
+  ["/", "Overview", GridViewRounded],
+  ["/transactions", "Transactions", SwapVertRounded],
   ["/planning", "Planning", CalendarMonthRounded],
   ["/reports", "Reports", BarChartRounded],
 ];
@@ -147,19 +147,18 @@ function Workspace({ children }) {
           pb: { xs: "calc(8px + env(safe-area-inset-bottom))", md: 0 },
           height: { xs: "calc(var(--mobile-nav) + env(safe-area-inset-bottom))", md: "auto" },
         }}>
-          {links.map(([href, name, Icon, mobileName]) => (
+          {links.map(([href, name, Icon]) => (
             <Button key={href} component={Link} href={href} aria-current={path === href ? "page" : undefined}
               sx={{
                 display: { xs: menuLinks.some(([route]) => route === href) ? "none" : "flex", md: "flex" },
                 minWidth: 0, px: { xs: 0, md: 2 }, gap: { xs: 0.5, md: 1.5 },
                 flexDirection: { xs: "column", md: "row" }, justifyContent: { md: "flex-start" },
-                fontSize: { xs: 12, md: 15 }, lineHeight: 1.25, minHeight: 50,
+                fontSize: { xs: "clamp(10px, 3.2vw, 12px)", md: 15 }, lineHeight: 1.25, minHeight: 50,
                 color: path === href ? "#91ebcc" : "#c2d2dc", bgcolor: path === href ? "#214555" : "transparent",
                 "&:hover": { bgcolor: "#214555" },
               }}>
               <Icon fontSize="small" />
-              <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{name}</Box>
-              <Box component="span" sx={{ display: { md: "none" } }}>{mobileName ?? name}</Box>
+              {name}
             </Button>
           ))}
         </Box>
