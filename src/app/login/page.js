@@ -1,21 +1,23 @@
 "use client";
-import { useEffect } from "react";
+import Footer from "../Footer";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Auth } from "@supabase/auth-ui-react";
 import { ThemeSupa } from "@supabase/auth-ui-shared";
-import { Box, Paper, Typography } from "@mui/material";
+import { Alert, Box, Paper, Typography } from "@mui/material";
 
 export default function Login() {
   const router = useRouter();
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
-    // Check if already logged in
     const checkSession = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
       if (session) router.replace("/");
+      else setExpired(new URLSearchParams(window.location.hash.slice(1)).has("error"));
     };
 
     // Listen for auth state changes (e.g., successful login)
@@ -32,23 +34,26 @@ export default function Login() {
   return (
     <Box
       sx={{
-        height: "100vh",
+        minHeight: "100dvh", p: 2,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        bgcolor: "#f4f6f8",
+        background: "radial-gradient(ellipse at top left, #20645f, #102838 65%)",
       }}
     >
-      <Paper sx={{ p: 4, width: "100%", maxWidth: 400 }}>
+      <Paper sx={{ p: { xs: 2.5, sm: 4 }, width: "100%", maxWidth: 440 }}>
         <Typography variant="h5" align="center" mb={3} fontWeight="bold">
-          Finance Tracker Login
+          Finance Tracker
         </Typography>
+        {expired && <Alert severity="warning">This link could not be verified. Request a new link or sign in again.</Alert>}
         <Auth
           supabaseClient={supabase}
-          appearance={{ theme: ThemeSupa }}
+          redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
+          appearance={{ theme: ThemeSupa, variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" }, radii: { buttonBorderRadius: "10px", inputBorderRadius: "10px" } } } }}
           providers={["google"]} // You can add 'github', 'apple', etc.
           theme="default"
         />
+        <Footer />
       </Paper>
     </Box>
   );

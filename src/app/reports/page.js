@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
+import { readTransactions, summarize } from "@/lib/finance.mjs";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -25,7 +26,8 @@ import SearchIcon from "@mui/icons-material/Search";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { format } from "date-fns";
+import { exportRows, pdfSummary } from "@/lib/exports.mjs";
+import { format, parseISO, startOfWeek, endOfWeek, subMonths } from "date-fns";
 
 export default function Reports() {
   const { currency } = useCurrency();
@@ -34,66 +36,41 @@ export default function Reports() {
 
   // Default to current month
   const date = new Date();
-  const firstDay = new Date(date.getFullYear(), date.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
-  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0)
-    .toISOString()
-    .split("T")[0];
-
+  const firstDay = format(new Date(date.getFullYear(), date.getMonth(), 1), "yyyy-MM-dd");
+  const lastDay = format(new Date(date.getFullYear(), date.getMonth() + 1, 0), "yyyy-MM-dd");
+  const [reportPeriod, setReportPeriod] = useState(null);
   const [filters, setFilters] = useState({ start: firstDay, end: lastDay });
-  const [stats, setStats] = useState({ income: 0, expense: 0 });
+  const [error, setError] = useState("");
+  const [stats, setStats] = useState(summarize([]));
 
-  useEffect(() => {
-    fetchReport();
+  const fetchReport = useCallback(async (period) => {
+    setLoading(true);
+    setError("");
+    setReportPeriod(null);
+    setTransactions([]);
+    setStats(summarize([]));
+    try {
+      const data = await readTransactions(supabase,
+        "date, amount, note, category1:categories!category1_id(name), category2:categories!category2_id(name)", period);
+      setStats(summarize(data));
+      setTransactions(data);
+      setReportPeriod(period);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const fetchReport = async () => {
-    setLoading(true);
-    // Fetch data within range
-    const { data, error } = await supabase
-      .from("transactions")
-      .select(
-        `
-        date, amount, note,
-        category1:categories!category1_id (name),
-        category2:categories!category2_id (name)
-      `
-      )
-      .gte("date", filters.start)
-      .lte("date", filters.end)
-      .order("date", { ascending: false });
-
-    if (error) {
-      alert("Error fetching report");
-    } else {
-      setTransactions(data);
-
-      // Calculate Totals for this period
-      let inc = 0,
-        exp = 0;
-      data.forEach((t) => {
-        if (t.category1?.name === "Income") inc += parseFloat(t.amount);
-        if (t.category1?.name === "Expense") exp += parseFloat(t.amount);
-      });
-      setStats({ income: inc, expense: exp });
-    }
-    setLoading(false);
-  };
+  useEffect(() => {
+    fetchReport({ start: firstDay, end: lastDay });
+  }, [fetchReport, firstDay, lastDay]);
 
   // -------------------------
   // EXPORT TO EXCEL
   // -------------------------
   const exportExcel = () => {
-    const ws = XLSX.utils.json_to_sheet(
-      transactions.map((t) => ({
-        Date: t.date,
-        Type: t.category1?.name,
-        Category: t.category2?.name,
-        Amount: t.amount,
-        Note: t.note,
-      }))
-    );
+    const ws = XLSX.utils.json_to_sheet(exportRows(transactions));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");
     XLSX.writeFile(wb, `Report_${filters.start}_to_${filters.end}.xlsx`);
@@ -133,13 +110,10 @@ export default function Reports() {
     // --- SUMMARY SECTION (Left Aligned below header) ---
     doc.setFontSize(10);
     doc.setTextColor(0);
-    doc.text(`Total Income: ${currency}${stats.income.toFixed(2)}`, 14, 48);
-    doc.text(`Total Expense: ${currency}${stats.expense.toFixed(2)}`, 80, 48);
-    doc.text(
-      `Net Balance: ${currency}${(stats.income - stats.expense).toFixed(2)}`,
-      150,
-      48
-    );
+    const [income, outflow, net] = pdfSummary(transactions, currency);
+    doc.text(income, 14, 48);
+    doc.text(outflow, 80, 48);
+    doc.text(net, 150, 48);
 
     // --- TABLE GENERATION ---
     const tableColumn = ["Date", "Type", "Category", "Note", "Amount"];
@@ -213,9 +187,21 @@ export default function Reports() {
       </Typography>
 
       {/* 1. Filter Section */}
-      <Paper sx={{ p: 3, mb: 4 }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+        <Stack direction="row" flexWrap="wrap" gap={1} mb={2}>
+          {[
+            ["This week", format(startOfWeek(date, { weekStartsOn: 1 }), "yyyy-MM-dd"), format(endOfWeek(date, { weekStartsOn: 1 }), "yyyy-MM-dd")],
+            ["This month", firstDay, lastDay],
+            ["Last 12 months", format(subMonths(parseISO(firstDay), 11), "yyyy-MM-dd"), lastDay],
+          ].map(([label, start, end]) => (
+            <Button key={label} disabled={loading} variant="outlined" onClick={() => {
+              setFilters({ start, end });
+              fetchReport({ start, end });
+            }}>{label}</Button>
+          ))}
+        </Stack>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
               label="Start Date"
               type="date"
@@ -227,7 +213,7 @@ export default function Reports() {
               }
             />
           </Grid>
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
               label="End Date"
               type="date"
@@ -237,14 +223,14 @@ export default function Reports() {
               onChange={(e) => setFilters({ ...filters, end: e.target.value })}
             />
           </Grid>
-          <Grid item xs={12} sm={4}>
+          <Grid size={{ xs: 12, sm: 4 }}>
             <Button
               variant="contained"
               size="large"
               fullWidth
               startIcon={<SearchIcon />}
-              onClick={fetchReport}
-              disabled={loading}
+              onClick={() => fetchReport(filters)}
+              disabled={loading || !filters.start || !filters.end || filters.start > filters.end}
             >
               {loading ? "Generating..." : "Generate Report"}
             </Button>
@@ -252,6 +238,10 @@ export default function Reports() {
         </Grid>
       </Paper>
 
+      {error && <Typography role="alert" color="error">{error}</Typography>}
+      {reportPeriod && <Typography mb={2} color="text.secondary">
+        {reportPeriod.start} – {reportPeriod.end}
+      </Typography>}
       {/* 2. Summary & Actions */}
       {transactions.length > 0 && (
         <Stack
@@ -262,19 +252,19 @@ export default function Reports() {
           mb={3}
         >
           {/* Stats Chips */}
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" flexWrap="wrap" gap={1}>
             <Chip
               label={`Income: ${currency} ${stats.income.toFixed(2)}`}
               color="success"
               variant="outlined"
             />
             <Chip
-              label={`Expense: ${currency} ${stats.expense.toFixed(2)}`}
+              label={`Outflow: ${currency} ${stats.outflow.toFixed(2)}`}
               color="error"
               variant="outlined"
             />
             <Chip
-              label={`Net: ${currency} ${(stats.income - stats.expense).toFixed(
+              label={`Net: ${currency} ${stats.net.toFixed(
                 2
               )}`}
               color="primary"
@@ -287,6 +277,7 @@ export default function Reports() {
               variant="outlined"
               color="success"
               startIcon={<FileDownloadIcon />}
+              disabled={loading || reportPeriod?.start !== filters.start || reportPeriod?.end !== filters.end}
               onClick={exportExcel}
             >
               Excel
@@ -295,6 +286,7 @@ export default function Reports() {
               variant="outlined"
               color="error"
               startIcon={<PictureAsPdfIcon />}
+              disabled={loading || reportPeriod?.start !== filters.start || reportPeriod?.end !== filters.end}
               onClick={exportPDF}
             >
               PDF
@@ -305,7 +297,7 @@ export default function Reports() {
 
       {/* 3. Data Table */}
       <TableContainer component={Paper} elevation={2}>
-        <Table>
+        <Table sx={{ minWidth: 560 }}>
           <TableHead sx={{ bgcolor: "#f5f5f5" }}>
             <TableRow>
               <TableCell>
@@ -342,7 +334,7 @@ export default function Reports() {
               transactions.map((t, index) => (
                 <TableRow key={index} hover>
                   <TableCell>
-                    {format(new Date(t.date), "MMM dd, yyyy")}
+                    {format(parseISO(t.date), "MMM dd, yyyy")}
                   </TableCell>
                   <TableCell>
                     <Chip

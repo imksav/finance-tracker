@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
+import { profileSettings } from "@/lib/finance.mjs";
+import PasswordForm from "../PasswordForm";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -22,9 +24,9 @@ export default function Profile() {
   const [user, setUser] = useState(null);
 
   // State for forms
-  const [passwords, setPasswords] = useState({ new: "", confirm: "" });
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
   const [initialBalance, setInitialBalance] = useState(""); // <--- NEW STATE
+  const [savedBalance, setSavedBalance] = useState(null);
   const [msg, setMsg] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,11 +39,13 @@ export default function Profile() {
 
       if (user) {
         // Fetch existing Profile Data (Currency & Balance)
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("profiles")
           .select("currency, initial_balance")
           .eq("id", user.id)
-          .single();
+          .maybeSingle();
+        if (error) return setMsg({ type: "error", text: error.message });
+        setSavedBalance(data?.initial_balance ?? 0);
 
         if (data) {
           // Sync local state with DB
@@ -64,12 +68,8 @@ export default function Profile() {
     setLoading(true);
 
     // Upsert: Save both Currency and Initial Balance
-    const { error } = await supabase.from("profiles").upsert({
-      id: user.id,
-      currency: selectedCurrency.trim(),
-      initial_balance: parseFloat(initialBalance) || 0,
-      balance_updated_at: new Date().toISOString(),
-    });
+    const settings = profileSettings(user.id, selectedCurrency, initialBalance, savedBalance, new Date().toISOString());
+    const { error } = await supabase.from("profiles").upsert(settings);
 
     if (error) {
       setMsg({ type: "error", text: error.message });
@@ -78,32 +78,8 @@ export default function Profile() {
         type: "success",
         text: "Profile settings updated successfully!",
       });
+      setSavedBalance(initialBalance);
       updateCurrency(selectedCurrency.trim()); // Update app globally
-    }
-    setLoading(false);
-  };
-
-  // 2. Handle Password Update
-  const handlePasswordUpdate = async (e) => {
-    e.preventDefault();
-    setMsg(null);
-    if (passwords.new.length < 6)
-      return setMsg({
-        type: "error",
-        text: "Password too short (min 6 chars)",
-      });
-    if (passwords.new !== passwords.confirm)
-      return setMsg({ type: "error", text: "Passwords do not match" });
-
-    setLoading(true);
-    const { error } = await supabase.auth.updateUser({
-      password: passwords.new,
-    });
-
-    if (error) setMsg({ type: "error", text: error.message });
-    else {
-      setMsg({ type: "success", text: "Password updated successfully!" });
-      setPasswords({ new: "", confirm: "" });
     }
     setLoading(false);
   };
@@ -131,7 +107,7 @@ export default function Profile() {
       {/* ------------------------------------------------ */}
       {/* CARD 1: General Settings (Currency & Balance)    */}
       {/* ------------------------------------------------ */}
-      <Paper sx={{ p: 3, mb: 4 }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
         <Typography variant="h6" gutterBottom>
           General Settings
         </Typography>
@@ -141,7 +117,7 @@ export default function Profile() {
 
         <Grid container spacing={3}>
           {/* Currency Field */}
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <TextField
               label="Currency Symbol"
               placeholder="e.g. $, £, ₹"
@@ -155,7 +131,7 @@ export default function Profile() {
           </Grid>
 
           {/* NEW: Initial Bank Balance Field */}
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <TextField
               label="Initial Bank Balance"
               placeholder="0.00"
@@ -171,16 +147,16 @@ export default function Profile() {
                   </InputAdornment>
                 ),
               }}
-              helperText="Your starting money (before tracking)"
+              helperText="Changing this amount resets your balance checkpoint."
             />
           </Grid>
 
           {/* Save Button */}
-          <Grid item xs={12}>
+          <Grid size={12}>
             <Button
               variant="contained"
               onClick={handleSaveSettings}
-              disabled={loading}
+              disabled={loading || savedBalance === null || !Number.isFinite(Number(initialBalance)) || Number(initialBalance) * 100 > Number.MAX_SAFE_INTEGER || Math.round(Number(initialBalance) * 100) / 100 !== Number(initialBalance)}
               sx={{ height: 45, minWidth: 150 }}
             >
               {loading ? "Saving..." : "Save Changes"}
@@ -192,7 +168,7 @@ export default function Profile() {
       {/* ------------------------------------------------ */}
       {/* CARD 2: Account Details                          */}
       {/* ------------------------------------------------ */}
-      <Paper sx={{ p: 3, mb: 4, bgcolor: "#f8f9fa" }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3, bgcolor: "#f8f9fa" }}>
         <Stack direction="row" spacing={2} alignItems="center">
           <Avatar
             sx={{
@@ -225,44 +201,7 @@ export default function Profile() {
         </Typography>
         <Divider sx={{ mb: 3 }} />
 
-        <form onSubmit={handlePasswordUpdate}>
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <TextField
-                label="New Password"
-                type="password"
-                fullWidth
-                required
-                value={passwords.new}
-                onChange={(e) =>
-                  setPasswords({ ...passwords, new: e.target.value })
-                }
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                label="Confirm Password"
-                type="password"
-                fullWidth
-                required
-                value={passwords.confirm}
-                onChange={(e) =>
-                  setPasswords({ ...passwords, confirm: e.target.value })
-                }
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Button
-                type="submit"
-                variant="outlined"
-                color="primary"
-                disabled={loading}
-              >
-                Update Password
-              </Button>
-            </Grid>
-          </Grid>
-        </form>
+        <PasswordForm />
       </Paper>
     </Box>
   );
