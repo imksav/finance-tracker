@@ -14,6 +14,7 @@ import GridViewRounded from "@mui/icons-material/GridViewRounded";
 import SwapVertRounded from "@mui/icons-material/SwapVertRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import CategoryRounded from "@mui/icons-material/CategoryRounded";
+import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
@@ -45,6 +46,7 @@ const links = [
   ["/", "Overview", GridViewRounded],
   ["/accounts", "Accounts", AccountBalanceWalletRounded],
   ["/transactions", "Transactions", SwapVertRounded],
+  ["/planning", "Planning", CalendarMonthRounded],
   ["/reports", "Reports", BarChartRounded],
   ["/admin", "Categories", CategoryRounded],
   ["/profile", "Profile", PersonOutlineRounded],
@@ -104,13 +106,14 @@ function Workspace({ children }) {
         </Stack>
         <Box component="nav" aria-label="Main navigation" sx={{
           display: "flex", flexDirection: { md: "column" }, gap: { xs: 0, md: 1 },
+          overflowX: { xs: "auto", md: "visible" },
           position: { xs: "fixed", md: "static" }, bottom: 0, left: 0, right: 0, zIndex: 10,
           bgcolor: "#102838", pt: { xs: 0.75, md: 0 }, pb: { xs: "calc(6px + env(safe-area-inset-bottom))", md: 0 },
         }}>
           {links.map(([href, name, Icon]) => (
             <Button key={href} component={Link} href={href} aria-current={path === href ? "page" : undefined}
               sx={{
-                flex: { xs: 1, md: "none" }, minWidth: 0, px: { xs: 0, md: 2 }, gap: { xs: 0.25, md: 1.5 },
+                flex: { xs: 1, md: "none" }, minWidth: { xs: 62, md: 0 }, px: { xs: 0, md: 2 }, gap: { xs: 0.25, md: 1.5 },
                 flexDirection: { xs: "column", md: "row" }, justifyContent: { md: "flex-start" },
                 fontSize: { xs: "clamp(10px, 2.8vw, 13px)", md: 15 }, minHeight: 50,
                 color: path === href ? "#91ebcc" : "#c2d2dc", bgcolor: path === href ? "#214555" : "transparent",

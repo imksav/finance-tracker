@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
+import { planPeriod, planProgress } from "../src/lib/planning.mjs";
 import { categoryOverview } from "../src/lib/spending.mjs";
 import { previewLedger } from "../src/lib/accounts.mjs";
 import { canEditCategory } from "../src/lib/categories.mjs";
@@ -10,6 +11,24 @@ import { dashboardTotals, readTransactions, profileSettings, cashFlowBars, summa
 
 const entry = (name, amount, date = "2025-01-15") => ({
   category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
+});
+
+test("plans span calendar boundaries and count spending only through today", () => {
+  const today = new Date(2025, 0, 1);
+  assert.deepEqual(planPeriod(today, "week", 0), { start: "2024-12-30", end: "2025-01-05" });
+  assert.deepEqual(planPeriod(today, "1", 0), { start: "2025-01-01", end: "2025-01-31" });
+  assert.deepEqual(planPeriod(today, "6", 1), { start: "2024-12-01", end: "2025-05-31" });
+  assert.deepEqual(planPeriod(today, "12", -1), { start: "2025-02-01", end: "2026-01-31" });
+  const rows = [
+    { ...entry("Expense", 12.30, "2024-12-30"), category2_id: 5 },
+    { ...entry("Wife", 8.15, "2025-01-01"), category2_id: 5 },
+    entry("Expense", 1, "2025-01-01"), entry("Settlement", 30, "2025-01-01"),
+    entry("Expense", 100, "2025-01-02"),
+  ];
+  const result = planProgress(rows, [{ id: "5", limit: 2000 }], planPeriod(today, "week", 0), "2025-01-01");
+  assert.equal(result.spent, 21.45);
+  assert.equal(result.remaining, -1.45);
+  assert.equal(result.items[0].remaining, -0.45);
 });
 
 test("overall settlement total stays independent of the selected chart period", () => {
@@ -32,8 +51,8 @@ test("chart uses inclusive dates and separates partial months", () => {
     entry("Wife", 3.25, "2025-01-01"), entry("Expense", 10, "2025-01-02"),
   ];
   assert.deepEqual(cashFlowBars(rows, "2024-12-31", "2025-01-01"), [
-    { name: "Dec 2024", Income: 15, Expense: 0 },
-    { name: "Jan 2025", Income: 0, Expense: 3.25 },
+    { name: "Dec 2024", Income: 15, Expense: 0, Net: 15 },
+    { name: "Jan 2025", Income: 0, Expense: 3.25, Net: -3.25 },
   ]);
   assert.equal(cashFlowBars(rows, "2020-01-01", "2025-01-01").length, 6);
 });

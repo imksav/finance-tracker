@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import CategoryOverview from "./CategoryOverview";
+import { categoryTotals } from "@/lib/spending.mjs";
 import Link from "next/link";
 import { Button, TextField } from "@mui/material";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
@@ -26,6 +27,9 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  LineChart,
+  Line,
+  ReferenceLine,
 } from "recharts";
 import {
   format,
@@ -110,6 +114,10 @@ export default function Dashboard() {
   const money = value => currency + value.toLocaleString(undefined, { minimumFractionDigits: 2 });
   const validRange = range.start && range.end && range.start <= range.end;
   const chartData = validRange ? cashFlowBars(history, range.start, range.end) : [];
+  const spending = validRange
+    ? categoryTotals(history, range.start, range.end).categories
+      .filter(item => item.expense > 0).map(item => ({ name: item.name, amount: item.expense }))
+    : [];
 
   return (
     <Box>
@@ -130,8 +138,7 @@ export default function Dashboard() {
         </Typography>
         <Typography variant="body2" color="#c2d2dc">All transactions through today</Typography>
       </Paper>
-      <CategoryOverview rows={history} currency={currency} />
-      <Typography variant="h6" mb={1.5}>All transactions · {history.length} entries</Typography>
+      <Typography variant="h6" mb={1.5}>All transactions · {history.length} {history.length === 1 ? "entry" : "entries"}</Typography>
       <Grid container spacing={2} mb={3}>
         {[
           ["Income", stats.income, ArrowUpwardIcon, "#087761"],
@@ -154,6 +161,7 @@ export default function Dashboard() {
           </Grid>
         ))}
       </Grid>
+      <CategoryOverview rows={history} currency={currency} />
       <Grid container spacing={2}>
         <Grid size={12} sx={{ minWidth: 0 }}>
           <Paper
@@ -225,6 +233,44 @@ export default function Dashboard() {
             </ResponsiveContainer>}
           </Paper>
         </Grid>
+        {validRange && <Grid size={{ xs: 12, lg: 7 }} sx={{ minWidth: 0 }}>
+          <Paper sx={{ p: 2.5, height: "100%" }}>
+            <Typography variant="h6" mb={1}>Net cash flow</Typography>
+            <Typography variant="body2" color="text.secondary" mb={2}>
+              Income less expenses and settlements
+            </Typography>
+            <ResponsiveContainer width="100%" height={245}>
+              <LineChart data={chartData} margin={{ left: 0, right: 12, top: 8 }}>
+                <CartesianGrid vertical={false} stroke="#e0e0e0" />
+                <XAxis dataKey="name" minTickGap={16} tick={{ fontSize: 12 }} tickFormatter={value => value.length === 4 ? value : value.slice(0, 3) + " " + value.slice(-2)} />
+                <YAxis width={54} tick={{ fontSize: 12 }} tickFormatter={val => val.toLocaleString(undefined, { notation: "compact" })} />
+                <ReferenceLine y={0} stroke="#7b8d96" />
+                <Tooltip content={<CustomTooltip />} />
+                <Line type="linear" dataKey="Net" stroke="#375784" strokeWidth={3} dot={chartData.length < 18} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Paper>
+        </Grid>}
+        {validRange && <Grid size={{ xs: 12, lg: 5 }} sx={{ minWidth: 0 }}>
+          <Paper sx={{ p: 2.5, height: "100%" }}>
+            <Typography variant="h6" mb={1}>Where you spent</Typography>
+            <Typography variant="body2" color="text.secondary" mb={2}>Expenses by category in the chart range</Typography>
+            <Stack spacing={2} sx={{ maxHeight: 245, overflowY: "auto" }}>
+              {spending.length === 0 && <Typography color="text.secondary">No expenses in this range.</Typography>}
+              {spending.map(({ name, amount }) => (
+                <Box key={name}>
+                  <Stack direction="row" gap={1} justifyContent="space-between" mb={0.5}>
+                    <Typography variant="body2">{name}</Typography>
+                    <Typography variant="body2" fontWeight={650}>{money(amount)}</Typography>
+                  </Stack>
+                  <Box sx={{ height: 8, borderRadius: 4, bgcolor: "#edf1f3" }}>
+                    <Box sx={{ height: 8, borderRadius: 4, bgcolor: "#dd795f", width: Math.min(100, Math.max(0, 100 * amount / spending[0].amount)) + "%" }} />
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+        </Grid>}
       </Grid>
     </Box>
   );

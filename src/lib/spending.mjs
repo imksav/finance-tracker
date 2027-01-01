@@ -9,6 +9,10 @@ export function categoryOverview(rows, today, interval, offset = 0) {
   const end = offset === 0 ? today : weekly ? endOfWeek(period, options) : endOfMonth(period);
   const first = format(start, "yyyy-MM-dd");
   const last = format(end, "yyyy-MM-dd");
+  return { start, end, ...categoryTotals(rows, first, last) };
+}
+
+export function categoryTotals(rows, first, last) {
   const selected = rows.filter(row => row.date >= first && row.date <= last);
   const categories = new Map();
   for (const row of selected) {
@@ -20,7 +24,7 @@ export function categoryOverview(rows, today, interval, offset = 0) {
     categories.set(name, totals);
   }
   return {
-    start, end, stats: summarize(selected),
+    stats: summarize(selected),
     categories: [...categories.values()]
       .sort((a, b) => b.expense - a.expense || b.income - a.income || a.name.localeCompare(b.name))
       .map(({ name, income, expense }) => ({ name, income: income / 100, expense: expense / 100 })),

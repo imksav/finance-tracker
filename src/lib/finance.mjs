@@ -72,7 +72,7 @@ export function cashFlowBars(rows, start, end) {
   const keyLength = yearly ? 4 : 7;
   const bars = new Map(periods.map(date => [
     format(date, yearly ? "yyyy" : "yyyy-MM"),
-    { name: format(date, yearly ? "yyyy" : "MMM yyyy"), Income: 0, Expense: 0 },
+    { name: format(date, yearly ? "yyyy" : "MMM yyyy"), Income: 0, Expense: 0, settlement: 0 },
   ]));
   for (const row of rows) {
     if (row.date < start || row.date > end) continue;
@@ -80,9 +80,11 @@ export function cashFlowBars(rows, start, end) {
     const type = row.category1?.name;
     if (type === "Income") bar.Income += cents(row.amount);
     if (type === "Expense" || type === "Wife") bar.Expense += cents(row.amount);
+    if (type === "Settlement") bar.settlement += cents(row.amount);
   }
   return [...bars.values()].map(bar => ({
     name: bar.name, Income: bar.Income / 100, Expense: bar.Expense / 100,
+    Net: (bar.Income - bar.Expense - bar.settlement) / 100,
   }));
 }
 
