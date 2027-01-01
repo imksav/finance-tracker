@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import PasswordForm from "./PasswordForm";
+import { Paper } from "@mui/material";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { CurrencyProvider } from "@/lib/CurrencyContext";
@@ -50,19 +52,37 @@ const links = [
 function Workspace({ children }) {
   const router = useRouter();
   const path = usePathname();
+  const [recovery, setRecovery] = useState(false);
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      if (event === "PASSWORD_RECOVERY") sessionStorage.setItem("passwordRecovery", session.user.id);
+      if (!session) sessionStorage.removeItem("passwordRecovery");
+      setRecovery(Boolean(session && sessionStorage.getItem("passwordRecovery") === session.user.id));
       if (event === "SIGNED_OUT") router.replace("/login");
     });
     return () => subscription.unsubscribe();
   }, [router]);
 
-  if (path === "/login") return children;
+
   if (user === undefined) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}><CircularProgress aria-label="Loading session" /></Box>;
+  if (recovery) return (
+    <Box sx={{ display: "grid", placeItems: "center", minHeight: "100dvh", p: 2, bgcolor: "#102838" }}>
+      <Paper sx={{ width: "100%", maxWidth: 440, p: 3 }}>
+        <Typography variant="h5" mb={3}>Reset your password</Typography>
+        <PasswordForm onSuccess={() => {
+          sessionStorage.removeItem("passwordRecovery");
+          setRecovery(false);
+          router.replace("/");
+        }} />
+        <Button onClick={() => supabase.auth.signOut()} sx={{ mt: 1 }}>Cancel and sign out</Button>
+      </Paper>
+    </Box>
+  );
+  if (path === "/login") return children;
   if (!user) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}>
     <Button component={Link} href="/login" variant="contained">Sign in to Finance Tracker</Button>
   </Box>;

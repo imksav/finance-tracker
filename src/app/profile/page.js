@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { profileSettings } from "@/lib/finance.mjs";
+import PasswordForm from "../PasswordForm";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
 import {
@@ -23,7 +24,6 @@ export default function Profile() {
   const [user, setUser] = useState(null);
 
   // State for forms
-  const [passwords, setPasswords] = useState({ new: "", confirm: "" });
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
   const [initialBalance, setInitialBalance] = useState(""); // <--- NEW STATE
   const [savedBalance, setSavedBalance] = useState(null);
@@ -80,31 +80,6 @@ export default function Profile() {
       });
       setSavedBalance(initialBalance);
       updateCurrency(selectedCurrency.trim()); // Update app globally
-    }
-    setLoading(false);
-  };
-
-  // 2. Handle Password Update
-  const handlePasswordUpdate = async (e) => {
-    e.preventDefault();
-    setMsg(null);
-    if (passwords.new.length < 6)
-      return setMsg({
-        type: "error",
-        text: "Password too short (min 6 chars)",
-      });
-    if (passwords.new !== passwords.confirm)
-      return setMsg({ type: "error", text: "Passwords do not match" });
-
-    setLoading(true);
-    const { error } = await supabase.auth.updateUser({
-      password: passwords.new,
-    });
-
-    if (error) setMsg({ type: "error", text: error.message });
-    else {
-      setMsg({ type: "success", text: "Password updated successfully!" });
-      setPasswords({ new: "", confirm: "" });
     }
     setLoading(false);
   };
@@ -226,44 +201,7 @@ export default function Profile() {
         </Typography>
         <Divider sx={{ mb: 3 }} />
 
-        <form onSubmit={handlePasswordUpdate}>
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                label="New Password"
-                type="password"
-                fullWidth
-                required
-                value={passwords.new}
-                onChange={(e) =>
-                  setPasswords({ ...passwords, new: e.target.value })
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                label="Confirm Password"
-                type="password"
-                fullWidth
-                required
-                value={passwords.confirm}
-                onChange={(e) =>
-                  setPasswords({ ...passwords, confirm: e.target.value })
-                }
-              />
-            </Grid>
-            <Grid size={12}>
-              <Button
-                type="submit"
-                variant="outlined"
-                color="primary"
-                disabled={loading}
-              >
-                Update Password
-              </Button>
-            </Grid>
-          </Grid>
-        </form>
+        <PasswordForm />
       </Paper>
     </Box>
   );

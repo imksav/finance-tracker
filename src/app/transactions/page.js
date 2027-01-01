@@ -1,4 +1,5 @@
 "use client";
+import { readCategories } from "@/lib/categories.mjs";
 import { previewImport } from "@/lib/import.mjs";
 import { readTransactions } from "@/lib/finance.mjs";
 import { useState, useEffect, useCallback, useRef } from "react"; // Added useRef
@@ -62,20 +63,19 @@ export default function Transactions() {
 
   const fetchData = useCallback(async () => {
     setFetching(true);
-    // 1. Get Categories
-    const { data: catData } = await supabase.from("categories").select("*");
-    if (catData) {
-      setCats1(catData.filter((c) => c.type === "c1"));
-      setCats2(catData.filter((c) => c.type === "c2"));
-    }
-
-    // 2. Get Transactions
     try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) throw error || new Error("Please sign in again.");
+      const categories = await readCategories(supabase, user.id);
+      setCats1(categories.filter(c => c.type === "c1"));
+      setCats2(categories.filter(c => c.type === "c2"));
       const rows = await readTransactions(supabase,
         "date, amount, note, created_at, category1_id, category2_id, category1:categories!category1_id(name), category2:categories!category2_id(name)");
       setTransactions(rows);
       setPage(1);
     } catch (error) {
+      setCats1([]);
+      setCats2([]);
       setTransactions([]);
       setImportMsg({ type: "error", text: error.message });
     } finally {

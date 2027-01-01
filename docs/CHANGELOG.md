@@ -1,5 +1,11 @@
 # Version 2.0 development
 
+## Phase 4
+
+Added searchable categories, personal entry management, ownership checks, password recovery and 13 Supabase email templates. Added a read-only schema review query for the SQL Editor. The category workflow assumes categories.user_id is nullable for shared entries. Verify the schema, RLS and foreign keys before release.
+
+Fixed a login effect lint error. Lint, the isolated production build and eight tests passed. Hosted email settings, delivery, authenticated recovery and database policies remain unverified.
+
 ## Phase 3
 
 Redesigned the application shell, sign-in, dashboard and responsive page layouts. Added history search, 20-row pagination and accessible labels. Exports still include all loaded transactions. Disabled the development badge because it overlapped mobile navigation.

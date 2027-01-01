@@ -1,12 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
+import { canEditCategory } from "../src/lib/categories.mjs";
 import { previewImport } from "../src/lib/import.mjs";
 import { exportRows, pdfSummary } from "../src/lib/exports.mjs";
 import { dashboardTotals, readTransactions, profileSettings } from "../src/lib/finance.mjs";
 
 const entry = (name, amount, date = "2025-01-15") => ({
   category1: { name }, amount, date, created_at: "2025-02-01T12:00:00Z",
+});
+
+test("category actions require ownership and a successful unused count", () => {
+  const category = { id: 1, user_id: "owner" };
+  assert.equal(canEditCategory(category, "owner", {}), true);
+  assert.equal(canEditCategory(category, "owner", { 1: 2 }), false);
+  assert.equal(canEditCategory(category, "owner", null), false);
+  assert.equal(canEditCategory(category, "other", {}), false);
+  assert.equal(canEditCategory({ ...category, user_id: null }, "owner", {}), false);
 });
 
 test("January leaves the charts without changing the balance", () => {
