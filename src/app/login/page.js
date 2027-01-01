@@ -1,4 +1,5 @@
 "use client";
+import Footer from "../Footer";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -52,6 +53,7 @@ export default function Login() {
           providers={["google"]} // You can add 'github', 'apple', etc.
           theme="default"
         />
+        <Footer />
       </Paper>
     </Box>
   );

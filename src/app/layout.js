@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import Footer from "./Footer";
 import PasswordForm from "./PasswordForm";
 import { Paper } from "@mui/material";
 import Link from "next/link";
@@ -82,12 +83,16 @@ function Workspace({ children }) {
           router.replace("/");
         }} />
         <Button onClick={() => supabase.auth.signOut()} sx={{ mt: 1 }}>Cancel and sign out</Button>
+        <Footer />
       </Paper>
     </Box>
   );
   if (path === "/login") return children;
   if (!user) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}>
-    <Button component={Link} href="/login" variant="contained">Sign in to Finance Tracker</Button>
+    <Box sx={{ p: 2 }}>
+      <Button component={Link} href="/login" variant="contained">Sign in to Finance Tracker</Button>
+      <Footer />
+    </Box>
   </Box>;
 
   return (
@@ -135,9 +140,10 @@ function Workspace({ children }) {
         </Stack>
       </Box>
       <Box component="main" sx={{ ml: "var(--rail)", px: { xs: 1.75, sm: 3, lg: 5 }, pt: { xs: 2.5, md: 4 }, pb: { xs: "calc(100px + env(safe-area-inset-bottom))", md: 5 } }}>
-        <Box sx={{ maxWidth: 1220, mx: "auto", overflowWrap: "anywhere" }}>
+        <Box sx={{ maxWidth: 1220, mx: "auto", overflowWrap: "anywhere", minHeight: { md: "calc(100dvh - 72px)" }, display: "flex", flexDirection: "column" }}>
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-          {children}
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
+          <Footer />
         </Box>
       </Box>
     </Box>
