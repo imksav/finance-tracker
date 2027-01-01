@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { CurrencyProvider } from "@/lib/CurrencyContext";
 import {
   ThemeProvider, createTheme, CssBaseline, Box, Typography, Avatar, Stack,
-  Button, IconButton, CircularProgress, Alert,
+  Button, IconButton, CircularProgress, Alert, Menu, MenuItem, ListItemIcon,
 } from "@mui/material";
 import GridViewRounded from "@mui/icons-material/GridViewRounded";
 import SwapVertRounded from "@mui/icons-material/SwapVertRounded";
@@ -18,6 +18,7 @@ import CategoryRounded from "@mui/icons-material/CategoryRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import MenuRounded from "@mui/icons-material/MenuRounded";
 import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
 
 const theme = createTheme({
@@ -43,15 +44,17 @@ const theme = createTheme({
   },
 });
 
-const links = [
-  ["/", "Overview", GridViewRounded],
-  ["/accounts", "Accounts", AccountBalanceWalletRounded],
-  ["/transactions", "Transactions", SwapVertRounded],
+const primaryLinks = [
+  ["/", "Overview", GridViewRounded, "Home"],
+  ["/transactions", "Transactions", SwapVertRounded, "Activity"],
   ["/planning", "Planning", CalendarMonthRounded],
   ["/reports", "Reports", BarChartRounded],
+];
+const menuLinks = [
   ["/admin", "Categories", CategoryRounded],
   ["/profile", "Profile", PersonOutlineRounded],
 ];
+const links = [...primaryLinks, ...menuLinks];
 
 function Workspace({ children }) {
   const router = useRouter();
@@ -59,6 +62,13 @@ function Workspace({ children }) {
   const [recovery, setRecovery] = useState(false);
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState("");
+  const [menuAnchor, setMenuAnchor] = useState(null);
+
+  async function signOut() {
+    setMenuAnchor(null);
+    const { error } = await supabase.auth.signOut();
+    if (error) setError(error.message);
+  }
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -96,12 +106,12 @@ function Workspace({ children }) {
   </Box>;
 
   return (
-    <Box sx={{ "--rail": { xs: "0px", md: "232px", lg: "252px" } }}>
+    <Box sx={{ "--rail": { xs: "0px", md: "232px", lg: "252px" }, "--mobile-nav": "72px" }}>
       <Box component="header" sx={{
         position: { md: "fixed" }, inset: { md: "0 auto 0 0" }, width: { md: "var(--rail)" },
         bgcolor: "#102838", color: "white", display: "flex", alignItems: { xs: "center", md: "stretch" },
         flexDirection: { md: "column" }, px: { xs: 2, md: 2.5 }, py: { xs: 1, md: 3 },
-        overflowY: "auto", gap: 2,
+        overflowY: { md: "auto" }, gap: 2,
       }}>
         <Stack direction="row" gap={1.25} alignItems="center" sx={{ flex: { xs: 1, md: "none" }, mb: { md: 3 } }}>
           <Box sx={{ bgcolor: "#8ee5c8", color: "#102838", borderRadius: 2.5, p: 1, display: "flex" }}>
@@ -109,37 +119,59 @@ function Workspace({ children }) {
           </Box>
           <Typography fontWeight={700} letterSpacing="-.03em">Finance Tracker</Typography>
         </Stack>
+        <IconButton color="inherit" aria-label="Open menu" aria-haspopup="menu"
+          aria-expanded={Boolean(menuAnchor)} aria-controls={menuAnchor ? "workspace-menu" : undefined}
+          sx={{ display: { md: "none" }, bgcolor: menuLinks.some(([href]) => href === path) ? "#214555" : undefined }}
+          onClick={event => setMenuAnchor(event.currentTarget)}>
+          <MenuRounded />
+        </IconButton>
+        <Menu id="workspace-menu" anchorEl={menuAnchor} open={Boolean(menuAnchor)}
+          onClose={() => setMenuAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+          transformOrigin={{ vertical: "top", horizontal: "right" }}
+          sx={{ display: { md: "none" } }}>
+          {menuLinks.map(([href, name, Icon]) => (
+            <MenuItem key={href} component={Link} href={href} selected={path === href}
+              onClick={() => setMenuAnchor(null)} sx={{ minHeight: 48, minWidth: 200 }}>
+              <ListItemIcon><Icon /></ListItemIcon>{name}
+            </MenuItem>
+          ))}
+          <MenuItem onClick={signOut} sx={{ minHeight: 48 }}>
+            <ListItemIcon><LogoutRounded /></ListItemIcon>Sign out
+          </MenuItem>
+        </Menu>
         <Box component="nav" aria-label="Main navigation" sx={{
-          display: "flex", flexDirection: { md: "column" }, gap: { xs: 0, md: 1 },
-          overflowX: { xs: "auto", md: "visible" },
+          display: { xs: "grid", md: "flex" }, gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+          flexDirection: { md: "column" }, gap: { xs: 0.5, md: 1 },
           position: { xs: "fixed", md: "static" }, bottom: 0, left: 0, right: 0, zIndex: 10,
-          bgcolor: "#102838", pt: { xs: 0.75, md: 0 }, pb: { xs: "calc(6px + env(safe-area-inset-bottom))", md: 0 },
+          bgcolor: "#102838", px: { xs: 1, md: 0 }, pt: { xs: 1, md: 0 },
+          pb: { xs: "calc(8px + env(safe-area-inset-bottom))", md: 0 },
+          height: { xs: "calc(var(--mobile-nav) + env(safe-area-inset-bottom))", md: "auto" },
         }}>
-          {links.map(([href, name, Icon]) => (
+          {links.map(([href, name, Icon, mobileName]) => (
             <Button key={href} component={Link} href={href} aria-current={path === href ? "page" : undefined}
               sx={{
-                flex: { xs: 1, md: "none" }, minWidth: { xs: 62, md: 0 }, px: { xs: 0, md: 2 }, gap: { xs: 0.25, md: 1.5 },
+                display: { xs: menuLinks.some(([route]) => route === href) ? "none" : "flex", md: "flex" },
+                minWidth: 0, px: { xs: 0, md: 2 }, gap: { xs: 0.5, md: 1.5 },
                 flexDirection: { xs: "column", md: "row" }, justifyContent: { md: "flex-start" },
-                fontSize: { xs: "clamp(10px, 2.8vw, 13px)", md: 15 }, minHeight: 50,
+                fontSize: { xs: 12, md: 15 }, lineHeight: 1.25, minHeight: 50,
                 color: path === href ? "#91ebcc" : "#c2d2dc", bgcolor: path === href ? "#214555" : "transparent",
                 "&:hover": { bgcolor: "#214555" },
               }}>
-              <Icon fontSize="small" />{name}
+              <Icon fontSize="small" />
+              <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{name}</Box>
+              <Box component="span" sx={{ display: { md: "none" } }}>{mobileName ?? name}</Box>
             </Button>
           ))}
         </Box>
-        <Stack direction="row" alignItems="center" gap={1} sx={{ mt: { md: "auto" } }}>
+        <Stack direction="row" alignItems="center" gap={1} sx={{ mt: "auto", display: { xs: "none", md: "flex" } }}>
           <Avatar sx={{ bgcolor: "#c3e6da", color: "#102838", width: 32, height: 32, display: { xs: "none", md: "flex" } }}>
             {user.email?.[0]?.toUpperCase()}
           </Avatar>
           <Typography variant="caption" noWrap sx={{ display: { xs: "none", md: "block" } }}>{user.email}</Typography>
-          <IconButton aria-label="Sign out" color="inherit" onClick={async () => {
-            const { error } = await supabase.auth.signOut();
-            if (error) setError(error.message);
-          }}><LogoutRounded fontSize="small" /></IconButton>
+          <IconButton aria-label="Sign out" color="inherit" onClick={signOut}><LogoutRounded fontSize="small" /></IconButton>
         </Stack>
       </Box>
-      <Box component="main" sx={{ ml: "var(--rail)", px: { xs: 1.75, sm: 3, lg: 5 }, pt: { xs: 2.5, md: 4 }, pb: { xs: "calc(100px + env(safe-area-inset-bottom))", md: 5 } }}>
+      <Box component="main" sx={{ ml: "var(--rail)", px: { xs: 1.75, sm: 3, lg: 5 }, pt: { xs: 2.5, md: 4 }, pb: { xs: "calc(var(--mobile-nav) + 24px + env(safe-area-inset-bottom))", md: 5 } }}>
         <Box sx={{ maxWidth: 1220, mx: "auto", overflowWrap: "anywhere", minHeight: { md: "calc(100dvh - 72px)" }, display: "flex", flexDirection: "column" }}>
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
