@@ -1,5 +1,11 @@
 # Version 2.0 development
 
+## Phase 3
+
+Redesigned the application shell, sign-in, dashboard and responsive page layouts. Added history search, 20-row pagination and accessible labels. Exports still include all loaded transactions. Disabled the development badge because it overlapped mobile navigation.
+
+Checked all signed-in routes with synthetic records at 320, 390, 768, 1024 and 1440 pixels. Verified sign-in layout, pagination and empty search. Seven tests and lint passed. The production build passed in an isolated copy using placeholder environment values. Real accounts and physical devices remain unverified.
+
 ## Phase 1
 
 Separated current balance from reporting dates, removed the duplicate dashboard loader, added ordered paging, aligned report totals and protected profile checkpoints during currency changes. Added five synthetic regression tests.

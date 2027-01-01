@@ -3,6 +3,8 @@ import { readTransactions, dashboardTotals, cents } from "@/lib/finance.mjs";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useCurrency } from "@/lib/CurrencyContext";
+import Link from "next/link";
+import { Button } from "@mui/material";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
 import {
   Grid,
@@ -22,10 +24,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
-
-  LabelList,
   Legend,
 } from "recharts";
 import {
@@ -38,16 +36,6 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
-
-const COLORS = [
-  "#0088FE",
-  "#00C49F",
-  "#FFBB28",
-  "#FF8042",
-  "#8884d8",
-  "#82ca9d",
-  "#ffc658",
-];
 
 function CustomTooltip({ active, payload, label }) {
     const { currency } = useCurrency();
@@ -148,7 +136,7 @@ export default function Dashboard() {
         name: k,
         value: catExpenseMap[k] / 100,
       }));
-      setCategoryData(scatterArr);
+      setCategoryData(scatterArr.sort((a, b) => b.value - a.value));
     };
 
     loadData().catch(err => setError(err.message));
@@ -159,199 +147,62 @@ export default function Dashboard() {
 
   return (
     <Box>
-      {/* <Typography variant="h4" fontWeight="bold" gutterBottom>
-        Dashboard
-      </Typography> */}
-
-      {/* BANK BALANCE CARD */}
-      <Paper
-        sx={{
-          p: 3,
-          mb: 4,
-          borderRadius: 4,
-          background: "linear-gradient(135deg, #1565c0 30%, #42a5f5 90%)",
-          color: "white",
-          boxShadow: 4,
-        }}
-      >
-        <Stack direction="row" alignItems="center" gap={2}>
-          <Box
-            sx={{
-              p: 1.5,
-              bgcolor: "rgba(255,255,255,0.2)",
-              borderRadius: "50%",
-            }}
-          >
-            <AccountBalanceIcon sx={{ color: "white", fontSize: 32 }} />
-          </Box>
-          <Box>
-            <Typography variant="subtitle2" sx={{ opacity: 0.9 }}>
-              CURRENT BANK BALANCE
-            </Typography>
-            <Typography variant="h3" fontWeight="bold">
-              {currency}
-              {currentBankBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </Typography>
-            <Typography variant="caption" sx={{ opacity: 0.8 }}>
-              Includes effective transactions across all reporting periods
-            </Typography>
-          </Box>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={3} gap={1}>
+        <Typography variant="h4" component="h1">Overview</Typography>
+        <Button component={Link} href="/transactions" variant="contained">+ New entry</Button>
+      </Stack>
+      <Paper sx={{
+        px: { xs: 2.5, sm: 4 }, py: 3.5, mb: 2.5, color: "white", border: 0,
+        background: "radial-gradient(ellipse at 95% 0%, #226e67, transparent 62%), #102838",
+      }}>
+        <Stack direction="row" gap={1} alignItems="center" color="#a8e6d4">
+          <AccountBalanceIcon fontSize="small" />
+          <Typography fontWeight={600}>Current bank balance</Typography>
         </Stack>
+        <Typography sx={{ fontSize: "clamp(1.8rem, 5vw, 3.25rem)", letterSpacing: "-.045em", fontWeight: 700, mt: 1 }}>
+          {currency}{currentBankBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+        </Typography>
+        <Typography variant="body2" color="#c2d2dc">All transactions through today</Typography>
       </Paper>
-
-      {/* Summary Cards */}
-      <Grid container spacing={3} mb={4}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card sx={{ borderRadius: 4, bgcolor: "#e8f5e9", height: "100%" }}>
-            <CardContent>
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="flex-start"
-              >
-                <Box>
-                  <Typography
-                    color="textSecondary"
-                    variant="subtitle2"
-                    fontWeight="bold"
-                  >
-                    TOTAL INCOME
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    fontWeight="bold"
-                    sx={{ mt: 1, color: "#2e7d32" }}
-                  >
-                    {currency} {stats.income.toLocaleString()}
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1, bgcolor: "#c8e6c9", borderRadius: "50%" }}>
-                  <ArrowUpwardIcon sx={{ color: "#2e7d32" }} />
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card sx={{ borderRadius: 4, bgcolor: "#ffebee", height: "100%" }}>
-            <CardContent>
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="flex-start"
-              >
-                <Box>
-                  <Typography
-                    color="textSecondary"
-                    variant="subtitle2"
-                    fontWeight="bold"
-                  >
-                    TOTAL EXPENSE
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    fontWeight="bold"
-                    sx={{ mt: 1, color: "#d32f2f" }}
-                  >
-                    {currency} {stats.expense.toLocaleString()}
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1, bgcolor: "#ffcdd2", borderRadius: "50%" }}>
-                  <ArrowDownwardIcon sx={{ color: "#d32f2f" }} />
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card sx={{ borderRadius: 4, bgcolor: "#e3f2fd", height: "100%" }}>
-            <CardContent>
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="flex-start"
-              >
-                <Box>
-                  <Typography
-                    color="textSecondary"
-                    variant="subtitle2"
-                    fontWeight="bold"
-                  >
-                    NET BALANCE
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    fontWeight="bold"
-                    sx={{
-                      mt: 1,
-                      color:
-                        stats.net >= 0
-                          ? "#1565c0"
-                          : "#d32f2f",
-                    }}
-                  >
-                    {currency} {(stats.net).toLocaleString()}
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1, bgcolor: "#bbdefb", borderRadius: "50%" }}>
-                  <AccountBalanceWalletIcon sx={{ color: "#1565c0" }} />
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card sx={{ borderRadius: 4, bgcolor: "#e0f2f1", height: "100%" }}>
-            <CardContent>
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="flex-start"
-              >
-                <Box>
-                  <Typography
-                    color="textSecondary"
-                    variant="subtitle2"
-                    fontWeight="bold"
-                  >
-                    TOTAL SETTLED
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    fontWeight="bold"
-                    sx={{ mt: 1, color: "#00695c" }}
-                  >
-                    {currency} {stats.settlement.toLocaleString()}
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1, bgcolor: "#b2dfdb", borderRadius: "50%" }}>
-                  <TaskAltIcon sx={{ color: "#00695c" }} />
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
+      <Typography variant="body2" fontWeight={600} color="text.secondary" mb={1.5}>
+        Last 12 months
+      </Typography>
+      <Grid container spacing={2} mb={3}>
+        {[
+          ["Income", stats.income, ArrowUpwardIcon, "#087761"],
+          ["Expenses", stats.expense, ArrowDownwardIcon, "#b34442"],
+          ["Settlements", stats.settlement, TaskAltIcon, "#88641b"],
+          ["Net flow", stats.net, AccountBalanceWalletIcon, "#375784"],
+        ].map(([label, amount, Icon, color]) => (
+          <Grid size={{ xs: 6, lg: 3 }} key={label}>
+            <Card sx={{ height: "100%" }}>
+              <CardContent sx={{ p: { xs: 1.5, sm: 2.5 }, "&:last-child": { pb: 2 } }}>
+                <Stack direction="row" gap={0.75} alignItems="center">
+                  <Icon sx={{ color, fontSize: 18 }} />
+                  <Typography variant="body2" color="text.secondary" fontWeight={600}>{label}</Typography>
+                </Stack>
+                <Typography sx={{ mt: 1, fontSize: "clamp(1rem, 2vw, 1.5rem)", fontWeight: 700, letterSpacing: "-.025em" }}>
+                  {currency}{amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
       </Grid>
-
-      {/* Advanced Charts */}
-      <Grid container spacing={4}>
-        <Grid size={12}>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, lg: 8 }} sx={{ minWidth: 0 }}>
           <Paper
             sx={{
-              p: 4,
-              borderRadius: 4,
-              height: 500,
-              width: 800,
-              boxShadow: 3,
+              p: { xs: 1.5, sm: 3 },
             }}
           >
             <Typography variant="h6" fontWeight="bold" mb={3}>
-              Cash Flow Activity (Last 12 Months)
+              Cash flow
             </Typography>
-            <ResponsiveContainer width="100%" height="90%">
+            <ResponsiveContainer width="100%" height={310}>
               <BarChart
                 data={monthlyData}
-                margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                margin={{ top: 20, right: 8, left: 0, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -363,13 +214,16 @@ export default function Dashboard() {
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: "#666", fontSize: 13 }}
-                  dy={10}
+                  minTickGap={14}
+                  tickFormatter={value => value.slice(0, 3)}
+                  dy={6}
                 />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: "#666", fontSize: 13 }}
-                  tickFormatter={(val) => `${currency}${val / 1000}k`}
+                  width={55}
+                  tickFormatter={val => val.toLocaleString(undefined, { notation: "compact" })}
                 />
                 <Tooltip
                   content={<CustomTooltip />}
@@ -382,113 +236,39 @@ export default function Dashboard() {
                 <Bar
                   dataKey="Income"
                   name="Income"
-                  fill="#4caf50"
+                  fill="#159579"
                   radius={[6, 6, 0, 0]}
-                  barSize={30}
+                  maxBarSize={26}
                 />
                 <Bar
                   dataKey="Expense"
                   name="Expense"
-                  fill="#ef5350"
+                  fill="#ec8c71"
                   radius={[6, 6, 0, 0]}
-                  barSize={30}
+                  maxBarSize={26}
                 />
               </BarChart>
             </ResponsiveContainer>
           </Paper>
         </Grid>
 
-        <Grid size={12}>
-          <Paper
-            sx={{
-              p: 4,
-              borderRadius: 4,
-              height: 500,
-              width: 800,
-              boxShadow: 3,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <Typography variant="h6" fontWeight="bold" mb={3}>
-              Expense Distribution (All Categories)
-            </Typography>
-
-            {categoryData.length > 0 ? (
-              <Box sx={{ flexGrow: 1, width: "100%" }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={categoryData}
-                    margin={{ top: 20, right: 20, bottom: 100, left: 20 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="name"
-                      interval={0}
-                      angle={-45}
-                      textAnchor="end"
-                      height={100}
-                      tick={{ fontSize: 12, fill: "#666" }}
-                    />
-                    <YAxis
-                      type="number"
-                      tickFormatter={(val) =>
-                        `${currency}${val.toLocaleString()}`
-                      }
-                      tick={{ fontSize: 13, fill: "#666" }}
-                    />
-                    <Tooltip
-                      cursor={{ strokeDasharray: "3 3" }}
-                      content={<CustomTooltip />}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="value"
-                      stroke="#8884d8"
-                      strokeWidth={3}
-                      // Custom Dot to keep your Multi-Color Palette
-                      dot={(props) => {
-                        const { cx, cy, index } = props;
-                        return (
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={6}
-                            fill={COLORS[index % COLORS.length]}
-                            stroke="none"
-                          />
-                        );
-                      }}
-                    >
-                      <LabelList
-                        dataKey="value"
-                        position="top"
-                        formatter={(val) =>
-                          val > 0 ? `${currency}${val.toLocaleString()}` : ""
-                        }
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "bold",
-                          fill: "#333",
-                        }}
-                        offset={10}
-                      />
-                    </Line>
-                  </LineChart>
-                </ResponsiveContainer>
-              </Box>
-            ) : (
-              <Box
-                height="100%"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <Typography color="textSecondary">
-                  Loading categories...
-                </Typography>
-              </Box>
-            )}
+        <Grid size={{ xs: 12, lg: 4 }} sx={{ minWidth: 0 }}>
+          <Paper sx={{ p: 2.5, height: "100%" }}>
+            <Typography variant="h6" mb={2}>Expenses by category</Typography>
+            {!categoryData.length && <Typography color="text.secondary">No expenses this period.</Typography>}
+            <Stack spacing={2} sx={{ maxHeight: 320, overflowY: "auto" }}>
+              {categoryData.map(({ name, value }) => (
+                <Box key={name}>
+                  <Stack direction="row" justifyContent="space-between" gap={1} mb={0.75}>
+                    <Typography variant="body2">{name}</Typography>
+                    <Typography variant="body2" fontWeight={600}>{currency}{value.toLocaleString()}</Typography>
+                  </Stack>
+                  <Box sx={{ height: 7, borderRadius: 5, bgcolor: "#e7eeef" }}>
+                    <Box sx={{ height: 7, borderRadius: 5, bgcolor: "#159579", width: stats.expense ? Math.min(100, Math.max(0, value / stats.expense * 100)) + "%" : 0 }} />
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
           </Paper>
         </Grid>
       </Grid>

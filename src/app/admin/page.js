@@ -53,10 +53,11 @@ function CategoryManager({
       </Typography>
 
       {/* Input Section */}
-      <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
         <TextField
           size="small"
           placeholder="New Category Name"
+          slotProps={{ htmlInput: { "aria-label": `New category for ${title}` } }}
           fullWidth
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
@@ -87,6 +88,7 @@ function CategoryManager({
               divider
               secondaryAction={
                 <IconButton
+                  aria-label={`Delete ${c.name}`}
                   edge="end"
                   onClick={() => onDelete(c.id, isSystem)}
                   disabled={isSystem || counts[c.id] > 0}
@@ -105,7 +107,7 @@ function CategoryManager({
                 primary={
                   <Box
                     component="span"
-                    sx={{ display: "flex", alignItems: "center", gap: 1 }}
+                    sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}
                   >
                     {c.name}
                     {isSystem && (

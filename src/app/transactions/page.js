@@ -18,8 +18,7 @@ import {
   CardContent,
   Divider,
   InputAdornment,
-  useTheme,
-  useMediaQuery,
+  Pagination,
   CircularProgress,
   Container,
   Alert,
@@ -40,13 +39,13 @@ import { format, parseISO } from "date-fns";
 
 export default function Transactions() {
   const { currency } = useCurrency();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const fileInputRef = useRef(null); // Reference for hidden file input
 
   const [transactions, setTransactions] = useState([]);
   const [cats1, setCats1] = useState([]); // Types (Income/Expense)
   const [cats2, setCats2] = useState([]); // Categories (Rent/Food)
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [preview, setPreview] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -75,6 +74,7 @@ export default function Transactions() {
       const rows = await readTransactions(supabase,
         "date, amount, note, created_at, category1_id, category2_id, category1:categories!category1_id(name), category2:categories!category2_id(name)");
       setTransactions(rows);
+      setPage(1);
     } catch (error) {
       setTransactions([]);
       setImportMsg({ type: "error", text: error.message });
@@ -194,17 +194,20 @@ export default function Transactions() {
     };
   };
 
+  const matches = transactions.filter(row => [row.date, row.note, row.amount, row.category1?.name, row.category2?.name].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const pageSize = 20;
   return (
-    <Container maxWidth="md" disableGutters={isMobile}>
-      <Box sx={{ p: isMobile ? 2 : 0 }}>
+    <Container maxWidth="lg" disableGutters>
+      <Box>
         {/* Header Section */}
         <Stack
-          direction="row"
+          direction={{ xs: "column", sm: "row" }}
+          gap={2}
           justifyContent="space-between"
-          alignItems="center"
+          alignItems={{ xs: "flex-start", sm: "center" }}
           mb={3}
         >
-          <Typography variant="h5" fontWeight="bold">
+          <Typography variant="h4" component="h1">
             Transactions
           </Typography>
           <Stack direction="row" spacing={1}>
@@ -267,7 +270,7 @@ export default function Transactions() {
         )}
 
         {/* Add Form */}
-        <Paper elevation={3} sx={{ p: 3, mb: 4, borderRadius: 3 }}>
+        <Paper elevation={3} sx={{ p: { xs: 2, sm: 3 }, mb: 3, borderRadius: 3 }}>
           <Typography
             variant="subtitle1"
             fontWeight="bold"
@@ -284,6 +287,7 @@ export default function Transactions() {
                 <TextField
                   label="Amount"
                   type="number"
+                  slotProps={{ htmlInput: { step: "0.01", min: "0.01" } }}
                   fullWidth
                   required
                   value={form.amount}
@@ -298,6 +302,8 @@ export default function Transactions() {
                 />
                 <TextField
                   type="date"
+                  label="Date"
+                  slotProps={{ inputLabel: { shrink: true } }}
                   fullWidth
                   required
                   value={form.date}
@@ -365,14 +371,15 @@ export default function Transactions() {
           History
         </Typography>
 
+        <TextField fullWidth size="small" label="Search transactions" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} sx={{ mb: 2 }} />
         {fetching ? (
           <Box display="flex" justifyContent="center" p={4}>
             <CircularProgress />
           </Box>
         ) : (
           <Stack spacing={2} sx={{ pb: 10 }}>
-            {!transactions.length && <Typography>No transactions found.</Typography>}
-            {transactions.map((t) => {
+
+            {matches.slice((page - 1) * pageSize, page * pageSize).map((t) => {
               const styles = getTypeStyles(t.category1?.name);
               return (
                 <Card
@@ -392,9 +399,10 @@ export default function Transactions() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
+                      flexWrap: "wrap", gap: 1,
                     }}
                   >
-                    <Box display="flex" alignItems="center" gap={2}>
+                    <Box display="flex" alignItems="center" gap={2} minWidth={0}>
                       <Box
                         sx={{
                           bgcolor: styles.bg,
@@ -406,7 +414,7 @@ export default function Transactions() {
                       >
                         {styles.icon}
                       </Box>
-                      <Box>
+                      <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Typography variant="subtitle1" fontWeight="bold">
                           {t.category2?.name || "Uncategorized"}
                         </Typography>
@@ -418,7 +426,7 @@ export default function Transactions() {
                         </Typography>
                       </Box>
                     </Box>
-                    <Box display="flex" alignItems="center" gap={1}>
+                    <Box display="flex" alignItems="center" gap={1} ml="auto">
                       <Box textAlign="right">
                         <Typography
                           variant="h6"
@@ -427,7 +435,7 @@ export default function Transactions() {
                         >
                           {t.category1?.name === "Income"
                             ? "+"
-                            : t.category1?.name === "Expense"
+                            : ["Expense", "Wife", "Settlement"].includes(t.category1?.name)
                               ? "-"
                               : ""}
                           {currency}
@@ -435,6 +443,7 @@ export default function Transactions() {
                         </Typography>
                       </Box>
                       <IconButton
+                        aria-label="Delete transaction"
                         onClick={() => handleDelete(t.id)}
                         size="small"
                         sx={{
@@ -449,7 +458,8 @@ export default function Transactions() {
                 </Card>
               );
             })}
-            {transactions.length === 0 && (
+            {matches.length > pageSize && <Pagination count={Math.ceil(matches.length / pageSize)} page={page} onChange={(_, value) => setPage(value)} siblingCount={0} color="primary" />}
+            {matches.length === 0 && (
               <Box textAlign="center" py={5} color="text.secondary">
                 <Typography>No transactions found.</Typography>
               </Box>

@@ -132,7 +132,7 @@ export default function Profile() {
       {/* ------------------------------------------------ */}
       {/* CARD 1: General Settings (Currency & Balance)    */}
       {/* ------------------------------------------------ */}
-      <Paper sx={{ p: 3, mb: 4 }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
         <Typography variant="h6" gutterBottom>
           General Settings
         </Typography>
@@ -172,7 +172,7 @@ export default function Profile() {
                   </InputAdornment>
                 ),
               }}
-              helperText="Your starting money (before tracking)"
+              helperText="Changing this amount resets your balance checkpoint."
             />
           </Grid>
 
@@ -193,7 +193,7 @@ export default function Profile() {
       {/* ------------------------------------------------ */}
       {/* CARD 2: Account Details                          */}
       {/* ------------------------------------------------ */}
-      <Paper sx={{ p: 3, mb: 4, bgcolor: "#f8f9fa" }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3, bgcolor: "#f8f9fa" }}>
         <Stack direction="row" spacing={2} alignItems="center">
           <Avatar
             sx={{

@@ -185,7 +185,7 @@ export default function Reports() {
       </Typography>
 
       {/* 1. Filter Section */}
-      <Paper sx={{ p: 3, mb: 4 }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
         <Grid container spacing={2} alignItems="center">
           <Grid size={{ xs: 12, sm: 4 }}>
             <TextField
@@ -234,7 +234,7 @@ export default function Reports() {
           mb={3}
         >
           {/* Stats Chips */}
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" flexWrap="wrap" gap={1}>
             <Chip
               label={`Income: ${currency} ${stats.income.toFixed(2)}`}
               color="success"
@@ -279,7 +279,7 @@ export default function Reports() {
 
       {/* 3. Data Table */}
       <TableContainer component={Paper} elevation={2}>
-        <Table>
+        <Table sx={{ minWidth: 560 }}>
           <TableHead sx={{ bgcolor: "#f5f5f5" }}>
             <TableRow>
               <TableCell>
