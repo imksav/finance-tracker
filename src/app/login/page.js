@@ -1,66 +1,61 @@
 "use client";
-import Footer from "../Footer";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import { Auth } from "@supabase/auth-ui-react";
 import { ThemeSupa } from "@supabase/auth-ui-shared";
-import { Alert, Box, Paper, Typography } from "@mui/material";
+import { Alert } from "@mui/material";
+import { supabase } from "@/lib/supabase";
+import AuthShell from "../AuthShell";
+import styles from "../AuthShell.module.css";
+
+const screens = {
+  "/login": ["sign_in", "Welcome back", "Sign in to see your balances and plans."],
+  "/signup": ["sign_up", "Create your account", "Start tracking your income and everyday spending."],
+  "/recover": ["forgotten_password", "Reset your password", "Enter your email address to receive a password reset link."],
+};
 
 export default function Login() {
   const router = useRouter();
-  const signup = usePathname() === "/signup";
+  const [view, title, description] = screens[usePathname()] ?? screens["/login"];
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
-    const checkSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session) router.replace("/");
-      else setExpired(new URLSearchParams(window.location.hash.slice(1)).has("error"));
-    };
-
-    // Listen for auth state changes (e.g., successful login)
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN") router.replace("/");
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && ["INITIAL_SESSION", "SIGNED_IN"].includes(event)) router.replace("/");
+      if (!session && event === "INITIAL_SESSION") {
+        setExpired(new URLSearchParams(window.location.hash.slice(1)).has("error"));
+      }
     });
-
-    checkSession();
     return () => subscription.unsubscribe();
   }, [router]);
 
   return (
-    <Box
-      sx={{
-        minHeight: "100dvh", p: 2,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "radial-gradient(ellipse at top left, #20645f, #102838 65%)",
-      }}
-    >
-      <Paper sx={{ p: { xs: 2.5, sm: 4 }, width: "100%", maxWidth: 440 }}>
-        <Typography variant="h5" align="center" mb={3} fontWeight="bold">
-          Finance Tracker
-        </Typography>
-        {expired && <Alert severity="warning">This link could not be verified. Request a new link or sign in again.</Alert>}
-        <Auth
-          view={signup ? "sign_up" : "sign_in"}
-          supabaseClient={supabase}
-          redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
-          appearance={{ theme: ThemeSupa, variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" }, radii: { buttonBorderRadius: "10px", inputBorderRadius: "10px" } } } }}
-          providers={["google"]} // You can add 'github', 'apple', etc.
-          theme="default"
-        />
-        <Typography variant="body2" align="center" mt={2}>
-          <Link href="/">Back to Finance Tracker</Link>
-        </Typography>
-        <Footer />
-      </Paper>
-    </Box>
+    <AuthShell title={title} description={description}>
+      {expired && <Alert severity="warning">This link has expired or is invalid. Request a new link or sign in again.</Alert>}
+      <Auth
+        key={view}
+        view={view}
+        showLinks={false}
+        supabaseClient={supabase}
+        redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
+        appearance={{
+          theme: ThemeSupa,
+          variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" } } },
+          style: {
+            input: { fontSize: 16, padding: "13px 14px", borderRadius: 10 },
+            button: { fontSize: 15, fontWeight: 600, minHeight: 48, borderRadius: 10 },
+            label: { color: "#233b48", fontWeight: 600 },
+          },
+        }}
+        providers={view === "forgotten_password" ? [] : ["google"]}
+      />
+      <div className={styles.links}>
+        {view === "sign_in" ? <>
+          <Link href="/recover">Forgot password?</Link>
+          <span>New here? <Link href="/signup">Sign up</Link></span>
+        </> : <Link href="/login">Back to sign in</Link>}
+      </div>
+    </AuthShell>
   );
 }

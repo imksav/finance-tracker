@@ -40,7 +40,7 @@ function Preview() {
   );
 }
 
-export default function Landing() {
+export default function Landing({ expired }) {
   return (
     <div className={styles.site}>
       <header>
@@ -55,6 +55,7 @@ export default function Landing() {
         </div>
       </header>
       <main>
+        {expired && <p role="alert">Your session expired. <Link href="/login">Sign in again</Link> to continue.</p>}
         <section className={styles.hero}>
           <div>
             <h1>Know where your money goes.</h1>
