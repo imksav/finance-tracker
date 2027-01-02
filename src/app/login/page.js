@@ -7,7 +7,7 @@ import { ThemeSupa } from "@supabase/auth-ui-shared";
 import { Alert, Button, Divider, Stack, TextField } from "@mui/material";
 import Google from "@mui/icons-material/Google";
 import { authMessage } from "@/lib/authMessages.mjs";
-import { supabase } from "@/lib/supabase";
+import { googleEnabled, supabase } from "@/lib/supabase";
 import AuthShell from "../AuthShell";
 import styles from "../AuthShell.module.css";
 
@@ -23,7 +23,19 @@ export default function Login() {
   const [expired, setExpired] = useState(false);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState("checking");
   const signup = view === "sign_up";
+
+  useEffect(() => {
+    if (view === "forgotten_password") return;
+    const controller = new AbortController();
+    googleEnabled(controller.signal)
+      .then(enabled => setGoogleStatus(enabled ? "enabled" : "disabled"))
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleStatus("unavailable");
+      });
+    return () => controller.abort();
+  }, [view]);
 
   async function authenticate(event, google = false) {
     event.preventDefault();
@@ -32,6 +44,10 @@ export default function Login() {
     setNotice(null);
     try {
       if (google) {
+        if (!await googleEnabled()) {
+          setGoogleStatus("disabled");
+          return;
+        }
         const result = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
         setNotice(authMessage("google", result));
         return;
@@ -79,10 +95,14 @@ export default function Login() {
         }}
         providers={[]}
       /> : <Stack component="form" spacing={2} onSubmit={authenticate}>
+        {googleStatus === "enabled" && <>
         <Button type="button" onClick={event => authenticate(event, true)} variant="outlined" disabled={busy} startIcon={<Google />}>
           {signup ? "Continue with Google" : "Sign in with Google"}
         </Button>
         <Divider>or use email</Divider>
+        </>}
+        {googleStatus === "disabled" && <Alert severity="info">Google sign-in is disabled for this project. Use email and password instead.</Alert>}
+        {googleStatus === "unavailable" && <Alert severity="warning">Google sign-in is temporarily unavailable. Try email or reload the page.</Alert>}
         <TextField name="email" label="Email address" type="email" autoComplete="email" required disabled={busy} />
         <TextField name="password" label={signup ? "Create a password" : "Password"} type="password"
           autoComplete={signup ? "new-password" : "current-password"} required disabled={busy}
