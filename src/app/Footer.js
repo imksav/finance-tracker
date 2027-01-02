@@ -12,7 +12,7 @@ export default function Footer({ links = publicLinks }) {
     <Box component="footer" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center",
       justifyContent: { xs: "center", lg: "space-between" }, gap: 1.5, width: "100%",
       mt: 4, pt: 2.5, borderTop: "1px solid", borderColor: "divider" }}>
-        <Typography variant="body2" fontWeight={700}>Finance Tracker v2.1</Typography>
+        <Typography variant="body2" fontWeight={700}>Finance Tracker v2.1.1</Typography>
         <Stack component="nav" aria-label="Footer navigation" direction="row" gap={{ xs: 1.5, md: 2.5 }} flexWrap="wrap"
           justifyContent="center" sx={{ width: { xs: "100%", lg: "auto" } }}>
           {links.map(([href, name]) => (

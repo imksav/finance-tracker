@@ -1,4 +1,4 @@
-# Finance Tracker 2.1
+# Finance Tracker 2.1.1
 
 Personal finance tracking by [Vyshqora Technologies](https://www.vyshqora.org/). Record transactions, compare spending over time and plan recurring costs from a responsive dashboard.
 
@@ -89,6 +89,10 @@ The live app uses three existing public tables. The browser client relies on row
 | transactions | Bigint id, user_id, date, numeric amount, note, category1_id, category2_id and created_at. The owner defaults to auth.uid(). Category links reference categories.id. |
 
 Configure email authentication and optional Google OAuth in Supabase. Set the correct site URL and allow the exact /login redirect for each approved origin. See the [email templates](supabase/templates/README.md) for setup and security notifications.
+
+For Google sign-in, configure a web OAuth client with the app origins and the Supabase callback URL shown in the Google provider settings. Store the client secret in Supabase. The app checks provider availability before offering Google sign-in. Use the same hostname throughout the local login flow. For this project, the tested origin is http://localhost:3000 and the return URL is http://localhost:3000/login.
+
+Use /recover to request a password reset link. If the session expires, sign in again. If signup reports an existing account, use the original sign-in method or reset the password.
 
 The [schema review query](docs/schema-review.sql) reads metadata only. The [system audit](docs/CURRENT_SYSTEM_AUDIT.md) explains the current policies and category ownership gap. No automatic database setup or migration runs during installation or deployment.
 
