@@ -6,7 +6,7 @@ export default function Footer({ links = [] }) {
   return (
     <Stack component="footer" spacing={2} sx={{ mt: 4, pt: 2.5, borderTop: "1px solid", borderColor: "divider" }}>
       <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1}>
-        <Typography variant="body2" fontWeight={700}>Finance Tracker v2.0</Typography>
+        <Typography variant="body2" fontWeight={700}>Finance Tracker v2.1</Typography>
         {links.length > 0 && <Stack component="nav" aria-label="Footer navigation" direction="row" gap={2} flexWrap="wrap"
           sx={{ display: { xs: "none", md: "flex" } }}>
           {links.map(([href, name]) => (
