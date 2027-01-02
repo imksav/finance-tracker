@@ -1,10 +1,14 @@
-# Finance Tracker 2.0
+# Finance Tracker 2.1
 
 Personal finance tracking by [Vyshqora Technologies](https://www.vyshqora.org/). Record transactions, compare spending over time and plan recurring costs from a responsive dashboard.
 
 [Live application](https://finance-tracker.keshavbhandari.com.np/) · [Release history](docs/CHANGELOG.md) · [Architecture](docs/V2_ARCHITECTURE.md)
 
 ## Using the app
+
+The [public homepage](https://finance-tracker.keshavbhandari.com.np/) explains the features and shows an example dashboard with fictional figures. Select [Sign up](https://finance-tracker.keshavbhandari.com.np/signup) to create an account or [Sign in](https://finance-tracker.keshavbhandari.com.np/login) to return to your workspace. If email confirmation is enabled, follow the link in your inbox to finish registration.
+
+The root page opens Overview when you have an active session. Signing out returns you to the public homepage. To see the visitor experience locally while signed in, use a private browser window.
 
 | Page | What you can do |
 | --- | --- |
@@ -101,7 +105,7 @@ The tests use synthetic data. Ledger tests run against isolated PostgreSQL throu
 
 The Vercel project deploys from master. Configure the two public Supabase variables for the target environment and use npm run build. Verify the live sign-in screen, navigation, reporting and account isolation with an approved test account. For rollback, restore the previous application deployment and preserve financial records. See the [rollback plan](docs/ROLLBACK_PLAN.md).
 
-**Accounts and the new ledger are deferred.** The Accounts route redirects to Overview. The SQL in [supabase/review](supabase/review/) is for review and isolated testing. Do not apply it as part of the v2.0 release. Historical mapping, currency identification, reconciliation and explicit approval are required before migration. See the [migration plan](docs/MIGRATION_PLAN.md).
+**Accounts and the new ledger are deferred.** The Accounts route redirects to Overview. The SQL in [supabase/review](supabase/review/) is for review and isolated testing. The v2.1 release uses the existing database. Historical mapping, currency identification, reconciliation and explicit approval are required before migration. See the [migration plan](docs/MIGRATION_PLAN.md).
 
 ## Project structure
 

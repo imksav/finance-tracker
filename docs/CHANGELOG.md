@@ -1,5 +1,9 @@
 # Finance Tracker releases
 
+## 2.1.0
+
+Added a responsive public homepage with a sample dashboard, feature descriptions and a getting-started guide. Visitors can register at /signup or sign in at /login. Signed-in users open Overview directly, and signing out returns to the homepage. The workspace refreshes the display currency after sign-in.
+
 ## 2.0.0
 
 Released the redesigned dashboard, all-time totals, selectable charts, recurring budgets, category management, password recovery and Vyshqora Technologies footer. Mobile navigation uses four primary destinations and a top-right menu. Accounts is hidden pending separate review. The release uses the existing database and does not run ledger SQL.

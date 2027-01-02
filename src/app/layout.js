@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Footer from "./Footer";
+import Landing from "./Landing";
 import PasswordForm from "./PasswordForm";
 import { Paper } from "@mui/material";
 import Link from "next/link";
@@ -76,12 +77,13 @@ function Workspace({ children }) {
       if (event === "PASSWORD_RECOVERY") sessionStorage.setItem("passwordRecovery", session.user.id);
       if (!session) sessionStorage.removeItem("passwordRecovery");
       setRecovery(Boolean(session && sessionStorage.getItem("passwordRecovery") === session.user.id));
-      if (event === "SIGNED_OUT") router.replace("/login");
+      if (event === "SIGNED_OUT") router.replace("/");
     });
     return () => subscription.unsubscribe();
   }, [router]);
 
 
+  if (user === undefined && path === "/") return <Landing />;
   if (user === undefined) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}><CircularProgress aria-label="Loading session" /></Box>;
   if (recovery) return (
     <Box sx={{ display: "grid", placeItems: "center", minHeight: "100dvh", p: 2, bgcolor: "#102838" }}>
@@ -97,13 +99,8 @@ function Workspace({ children }) {
       </Paper>
     </Box>
   );
-  if (path === "/login") return children;
-  if (!user) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}>
-    <Box sx={{ p: 2 }}>
-      <Button component={Link} href="/login" variant="contained">Sign in to Finance Tracker</Button>
-      <Footer />
-    </Box>
-  </Box>;
+  if (path === "/login" || path === "/signup") return children;
+  if (!user) return <Landing />;
 
   return (
     <Box sx={{ "--rail": { xs: "0px", md: "232px", lg: "252px" }, "--mobile-nav": "72px" }}>
@@ -185,6 +182,8 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
+        <title>Finance Tracker | Vyshqora Technologies</title>
+        <meta name="description" content="Track income and expenses, plan recurring costs and review your cash flow with Finance Tracker." />
         <ThemeProvider theme={theme}>
           <CssBaseline />
           <CurrencyProvider><Workspace>{children}</Workspace></CurrencyProvider>
