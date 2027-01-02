@@ -1,0 +1,75 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: #f4f8f7;
+  padding: 0 5vw 24px;
+}
+.page header, .brand, .links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page header {
+  justify-content: space-between;
+  padding: 24px 0;
+  font-size: 14px;
+}
+.page a { color: #087761; font-weight: 600; text-decoration: none; }
+.page a:hover { text-decoration: underline; }
+.page .brand { font-size: 20px; color: #102838; letter-spacing: -.04em; }
+.brand svg { color: #087761; font-size: 32px; }
+.page main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: auto;
+  width: min(100%, 940px);
+  border-radius: 26px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 20px 65px #10283814;
+}
+.page aside, .page section { padding: clamp(28px, 4vw, 54px); }
+.page aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: radial-gradient(ellipse at 80% 0%, #23766c, transparent 75%), #102838;
+  color: white;
+}
+.page h1, .page h2 { margin: 0; font-size: clamp(30px, 3vw, 42px); line-height: 1.1; letter-spacing: -.045em; }
+.page h1 { font-size: 32px; }
+.page p { color: #526575; margin: 12px 0 26px; line-height: 1.6; }
+.page aside p { color: #d4e6e8; margin-bottom: 0; }
+.illustration { position: relative; display: grid; place-items: center; height: 230px; margin-bottom: 30px; }
+.orbit {
+  width: 220px;
+  height: 220px;
+  border: 1px solid #a3e7d450;
+  border-radius: 50%;
+  box-shadow: 0 0 0 25px #ffffff08, 0 0 0 50px #ffffff05;
+}
+.card {
+  position: absolute;
+  width: 210px;
+  padding: 22px;
+  border-radius: 20px;
+  background: #e9fff5;
+  color: #087761;
+  transform: rotate(-8deg);
+  box-shadow: 0 20px 40px #041c2933;
+}
+.card svg { font-size: 32px; }
+.bars { display: flex; align-items: end; gap: 9px; height: 75px; margin-top: 10px; }
+.bars span { flex: 1; background: #149477; border-radius: 5px; }
+.bars span:nth-child(even) { background: #f0a687; }
+.links { justify-content: space-between; flex-wrap: wrap; margin-top: 24px; font-size: 14px; }
+@media (max-width: 760px) {
+  .page main { grid-template-columns: 1fr; max-width: 480px; }
+  .page aside { display: none; }
+  .page section { padding: 26px 20px; }
+  .page .brand { font-size: 17px; gap: 5px; }
+  .brand svg { font-size: 24px; }
+  .page header { font-size: 13px; }
+  .links { gap: 16px; }
+}

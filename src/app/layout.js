@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Footer from "./Footer";
 import Landing from "./Landing";
 import PasswordForm from "./PasswordForm";
-import { Paper } from "@mui/material";
+import AuthShell from "./AuthShell";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { CurrencyProvider } from "@/lib/CurrencyContext";
@@ -64,10 +64,14 @@ function Workspace({ children }) {
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState("");
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [expired, setExpired] = useState(false);
+  const signingOut = useRef(false);
 
   async function signOut() {
     setMenuAnchor(null);
-    const { error } = await supabase.auth.signOut();
+    signingOut.current = true;
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    signingOut.current = false;
     if (error) setError(error.message);
   }
 
@@ -77,7 +81,11 @@ function Workspace({ children }) {
       if (event === "PASSWORD_RECOVERY") sessionStorage.setItem("passwordRecovery", session.user.id);
       if (!session) sessionStorage.removeItem("passwordRecovery");
       setRecovery(Boolean(session && sessionStorage.getItem("passwordRecovery") === session.user.id));
-      if (event === "SIGNED_OUT") router.replace("/");
+      if (event === "SIGNED_IN") setExpired(false);
+      if (event === "SIGNED_OUT") {
+        setExpired(!signingOut.current);
+        router.replace("/");
+      }
     });
     return () => subscription.unsubscribe();
   }, [router]);
@@ -86,21 +94,17 @@ function Workspace({ children }) {
   if (user === undefined && path === "/") return <Landing />;
   if (user === undefined) return <Box display="grid" minHeight="100dvh" sx={{ placeItems: "center" }}><CircularProgress aria-label="Loading session" /></Box>;
   if (recovery) return (
-    <Box sx={{ display: "grid", placeItems: "center", minHeight: "100dvh", p: 2, bgcolor: "#102838" }}>
-      <Paper sx={{ width: "100%", maxWidth: 440, p: 3 }}>
-        <Typography variant="h5" mb={3}>Reset your password</Typography>
+    <AuthShell title="Set a new password" description="Choose a password you haven’t used elsewhere.">
         <PasswordForm onSuccess={() => {
           sessionStorage.removeItem("passwordRecovery");
           setRecovery(false);
           router.replace("/");
         }} />
-        <Button onClick={() => supabase.auth.signOut()} sx={{ mt: 1 }}>Cancel and sign out</Button>
-        <Footer />
-      </Paper>
-    </Box>
+        <Button onClick={signOut} sx={{ mt: 1 }}>Cancel and sign out</Button>
+    </AuthShell>
   );
-  if (path === "/login" || path === "/signup") return children;
-  if (!user) return <Landing />;
+  if (["/login", "/signup", "/recover"].includes(path)) return children;
+  if (!user) return <Landing expired={expired} />;
 
   return (
     <Box sx={{ "--rail": { xs: "0px", md: "232px", lg: "252px" }, "--mobile-nav": "72px" }}>
@@ -168,9 +172,9 @@ function Workspace({ children }) {
         </Stack>
       </Box>
       <Box component="main" sx={{ ml: "var(--rail)", px: { xs: 1.75, sm: 3, lg: 5 }, pt: { xs: 2.5, md: 4 }, pb: { xs: "calc(var(--mobile-nav) + 24px + env(safe-area-inset-bottom))", md: 5 } }}>
-        <Box sx={{ maxWidth: 1220, mx: "auto", overflowWrap: "anywhere", minHeight: { md: "calc(100dvh - 72px)" }, display: "flex", flexDirection: "column" }}>
+        <Box sx={{ overflowWrap: "anywhere", minHeight: { md: "calc(100dvh - 72px)" }, display: "flex", flexDirection: "column" }}>
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-          <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
+          <Box sx={{ flexGrow: 1, minWidth: 0, width: "100%", maxWidth: 1220, mx: "auto" }}>{children}</Box>
           <Footer links={links} />
         </Box>
       </Box>

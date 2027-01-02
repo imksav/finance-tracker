@@ -1,66 +1,126 @@
 "use client";
-import Footer from "../Footer";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import { Auth } from "@supabase/auth-ui-react";
 import { ThemeSupa } from "@supabase/auth-ui-shared";
-import { Alert, Box, Paper, Typography } from "@mui/material";
+import { Alert, Button, Divider, Stack, TextField } from "@mui/material";
+import Google from "@mui/icons-material/Google";
+import { authMessage } from "@/lib/authMessages.mjs";
+import { googleEnabled, supabase } from "@/lib/supabase";
+import AuthShell from "../AuthShell";
+import styles from "../AuthShell.module.css";
+
+const screens = {
+  "/login": ["sign_in", "Welcome back", "Sign in to see your balances and plans."],
+  "/signup": ["sign_up", "Create your account", "Start tracking your income and everyday spending."],
+  "/recover": ["forgotten_password", "Reset your password", "Enter your email address to receive a password reset link."],
+};
 
 export default function Login() {
   const router = useRouter();
-  const signup = usePathname() === "/signup";
+  const [view, title, description] = screens[usePathname()] ?? screens["/login"];
   const [expired, setExpired] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState("checking");
+  const signup = view === "sign_up";
 
   useEffect(() => {
-    const checkSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session) router.replace("/");
-      else setExpired(new URLSearchParams(window.location.hash.slice(1)).has("error"));
-    };
+    if (view === "forgotten_password") return;
+    const controller = new AbortController();
+    googleEnabled(controller.signal)
+      .then(enabled => setGoogleStatus(enabled ? "enabled" : "disabled"))
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleStatus("unavailable");
+      });
+    return () => controller.abort();
+  }, [view]);
 
-    // Listen for auth state changes (e.g., successful login)
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN") router.replace("/");
+  async function authenticate(event, google = false) {
+    event.preventDefault();
+    const redirectTo = window.location.origin + "/login";
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (google) {
+        if (!await googleEnabled()) {
+          setGoogleStatus("disabled");
+          return;
+        }
+        const result = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+        setNotice(authMessage("google", result));
+        return;
+      }
+      const fields = new FormData(event.currentTarget);
+      const credentials = { email: fields.get("email").trim(), password: fields.get("password") };
+      const result = signup
+          ? await supabase.auth.signUp({ ...credentials, options: { emailRedirectTo: redirectTo } })
+          : await supabase.auth.signInWithPassword(credentials);
+      setNotice(authMessage(view, result));
+    } catch {
+      setNotice({ severity: "error", text: "Unable to connect. Check your connection and try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && ["INITIAL_SESSION", "SIGNED_IN"].includes(event)) router.replace("/");
+      if (!session && event === "INITIAL_SESSION") {
+        setExpired(new URLSearchParams(window.location.hash.slice(1)).has("error"));
+      }
     });
-
-    checkSession();
     return () => subscription.unsubscribe();
   }, [router]);
 
   return (
-    <Box
-      sx={{
-        minHeight: "100dvh", p: 2,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "radial-gradient(ellipse at top left, #20645f, #102838 65%)",
-      }}
-    >
-      <Paper sx={{ p: { xs: 2.5, sm: 4 }, width: "100%", maxWidth: 440 }}>
-        <Typography variant="h5" align="center" mb={3} fontWeight="bold">
-          Finance Tracker
-        </Typography>
-        {expired && <Alert severity="warning">This link could not be verified. Request a new link or sign in again.</Alert>}
-        <Auth
-          view={signup ? "sign_up" : "sign_in"}
-          supabaseClient={supabase}
-          redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
-          appearance={{ theme: ThemeSupa, variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" }, radii: { buttonBorderRadius: "10px", inputBorderRadius: "10px" } } } }}
-          providers={["google"]} // You can add 'github', 'apple', etc.
-          theme="default"
-        />
-        <Typography variant="body2" align="center" mt={2}>
-          <Link href="/">Back to Finance Tracker</Link>
-        </Typography>
-        <Footer />
-      </Paper>
-    </Box>
+    <AuthShell title={title} description={description}>
+      {expired && <Alert severity="warning">This link has expired or is invalid. Request a new link or sign in again.</Alert>}
+      {view === "forgotten_password" ? <Auth
+        key={view}
+        view={view}
+        showLinks={false}
+        supabaseClient={supabase}
+        redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
+        appearance={{
+          theme: ThemeSupa,
+          variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" } } },
+          style: {
+            input: { fontSize: 16, padding: "13px 14px", borderRadius: 10 },
+            button: { fontSize: 15, fontWeight: 600, minHeight: 48, borderRadius: 10 },
+            label: { color: "#233b48", fontWeight: 600 },
+          },
+        }}
+        providers={[]}
+      /> : <Stack component="form" spacing={2} onSubmit={authenticate}>
+        {googleStatus === "enabled" && <>
+        <Button type="button" onClick={event => authenticate(event, true)} variant="outlined" disabled={busy} startIcon={<Google />}>
+          {signup ? "Continue with Google" : "Sign in with Google"}
+        </Button>
+        <Divider>or use email</Divider>
+        </>}
+        {googleStatus === "disabled" && <Alert severity="info">Google sign-in is disabled for this project. Use email and password instead.</Alert>}
+        {googleStatus === "unavailable" && <Alert severity="warning">Google sign-in is temporarily unavailable. Try email or reload the page.</Alert>}
+        <TextField name="email" label="Email address" type="email" autoComplete="email" required disabled={busy} />
+        <TextField name="password" label={signup ? "Create a password" : "Password"} type="password"
+          autoComplete={signup ? "new-password" : "current-password"} required disabled={busy}
+          slotProps={{ htmlInput: { minLength: signup ? 6 : undefined } }} />
+        {notice && <Alert severity={notice.severity}>{notice.text}</Alert>}
+        <Button type="submit" variant="contained" disabled={busy}>
+          {busy ? "Please wait…" : signup ? "Sign up" : "Sign in"}
+        </Button>
+      </Stack>}
+      <div className={styles.links}>
+        {view === "sign_in" ? <>
+          <Link href="/recover">Forgot password?</Link>
+          <span>New here? <Link href="/signup">Sign up</Link></span>
+        </> : <>
+          <Link href="/login">Back to sign in</Link>
+          {signup && <Link href="/recover">Reset password</Link>}
+        </>}
+      </div>
+    </AuthShell>
   );
 }

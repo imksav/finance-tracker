@@ -40,7 +40,7 @@ function Preview() {
   );
 }
 
-export default function Landing() {
+export default function Landing({ expired }) {
   return (
     <div className={styles.site}>
       <header>
@@ -55,6 +55,7 @@ export default function Landing() {
         </div>
       </header>
       <main>
+        {expired && <p role="alert">Your session expired. <Link href="/login">Sign in again</Link> to continue.</p>}
         <section className={styles.hero}>
           <div>
             <h1>Know where your money goes.</h1>
@@ -74,7 +75,7 @@ export default function Landing() {
         <section id="how-it-works" className={styles.steps}>
           <div><h2>How it works</h2><Link href="/signup" className={styles.button}>Get started <ArrowForwardRounded /></Link></div>
           <ol>
-            <li><h3>Sign up</h3><p>Use your email or Google. If you receive a confirmation email, follow the link to open your workspace.</p></li>
+            <li><h3>Sign up</h3><p>Use your email, or choose Google when available. If you receive a confirmation email, follow the link to open your workspace.</p></li>
             <li><h3>Add your first transaction</h3><p>Choose a date, type and category, then enter the amount. Set your currency and starting balance in Profile.</p></li>
             <li><h3>Plan ahead</h3><p>Set limits by category and compare them with actual expenses. Plans stay in this browser, so use the same device to revisit them.</p></li>
           </ol>

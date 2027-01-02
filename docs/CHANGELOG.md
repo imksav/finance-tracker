@@ -1,5 +1,9 @@
 # Finance Tracker releases
 
+## 2.1.1
+
+Updated Supabase session handling and added clearer duplicate signup messages. Google sign-in checks provider availability before redirecting. Redesigned sign-in, signup and password recovery, expanded the footer and added browser and Apple touch icons.
+
 ## 2.1.0
 
 Added a responsive public homepage with a sample dashboard, feature descriptions and a getting-started guide. Visitors can register at /signup or sign in at /login. Signed-in users open Overview directly, and signing out returns to the homepage. The workspace refreshes the display currency after sign-in.
