@@ -8,24 +8,27 @@ export function CurrencyProvider({ children }) {
   const [currency, setCurrency] = useState("£"); // Default
 
   useEffect(() => {
-    const fetchCurrency = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Try to get profile
-      let { data, error } = await supabase
+    let active = true;
+    const fetchCurrency = async userId => {
+      const { data } = await supabase
         .from("profiles")
         .select("currency")
-        .eq("id", user.id)
-        .single();
+        .eq("id", userId)
+        .maybeSingle();
 
-      // If profile exists, use it. If not, we will create it later on save.
-      if (data) setCurrency(data.currency);
+      if (active && data?.currency) setCurrency(data.currency);
     };
 
-    fetchCurrency();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!session) setCurrency("£");
+      else if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+        setTimeout(() => { if (active) fetchCurrency(session.user.id); }, 0);
+      }
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const updateCurrency = (newSymbol) => {

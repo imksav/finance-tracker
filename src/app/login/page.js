@@ -1,7 +1,8 @@
 "use client";
 import Footer from "../Footer";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Auth } from "@supabase/auth-ui-react";
 import { ThemeSupa } from "@supabase/auth-ui-shared";
@@ -9,6 +10,7 @@ import { Alert, Box, Paper, Typography } from "@mui/material";
 
 export default function Login() {
   const router = useRouter();
+  const signup = usePathname() === "/signup";
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
@@ -47,12 +49,16 @@ export default function Login() {
         </Typography>
         {expired && <Alert severity="warning">This link could not be verified. Request a new link or sign in again.</Alert>}
         <Auth
+          view={signup ? "sign_up" : "sign_in"}
           supabaseClient={supabase}
           redirectTo={typeof window === "undefined" ? undefined : window.location.origin + "/login"}
           appearance={{ theme: ThemeSupa, variables: { default: { colors: { brand: "#087761", brandAccent: "#065746" }, radii: { buttonBorderRadius: "10px", inputBorderRadius: "10px" } } } }}
           providers={["google"]} // You can add 'github', 'apple', etc.
           theme="default"
         />
+        <Typography variant="body2" align="center" mt={2}>
+          <Link href="/">Back to Finance Tracker</Link>
+        </Typography>
         <Footer />
       </Paper>
     </Box>
